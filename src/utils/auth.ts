@@ -15,27 +15,6 @@ import { AccountSetupState, checkSetupType, COMPLETED_STATES, isAccountSetupStat
 
 const db = mongoClientInstance.db(process.env.DB_NAME)
 
-// Configure email and password login options
-const emailAndPasswordOptions:any = {
-    enabled: true
-}
-
-// We must use the old password verification system for servers which 
-// have been upgraded from the previous release
-const legacyPasswordVerification = {
-    hash: async (password: string) => {
-        // Custom password hashing
-        return Encrypt(password, "AES256");
-    },
-    verify: async ({ hash, password }:{hash: string, password: string}) => {
-        // Custom password verification
-        return Decrypt(hash, "AES256") === password;
-    }
-}
-if (process.env.USE_LEGACY_PASSWORD_HASHING === "true") {
-  emailAndPasswordOptions.password = legacyPasswordVerification
-}
-
 // Interval in seconds between rotations of participant sessions
 const PARTICIPANT_SESSION_ROTATION_INTERVAL = process.env.PARTICIPANT_SESSION_ROTATION_INTERVAL ? parseInt(process.env.PARTICIPANT_SESSION_ROTATION_INTERVAL) : 5 * 24 * 60 * 60
 const PARTICIPANT_SESSION_UPDATE_AGE = process.env.PARTICIPANT_SESSION_UPDATE_AGE ? parseInt(process.env.PARTICIPANT_SESSION_UPDATE_AGE) : 1 * 24 * 60 * 60
@@ -856,7 +835,9 @@ export const auth = betterAuth({
     database: mongodbAdapter(db, {client: mongoClientInstance}),
     basePath: "/api/auth",
     secret: process.env.BETTER_AUTH_SECRET,
-    emailAndPassword: emailAndPasswordOptions,
+    emailAndPassword: {
+        enabled: true
+    },
     account: {
       accountLinking: {
         trustedProviders: [
@@ -991,7 +972,8 @@ async function signJWT(payload: any) {
   return result
 }
 
-// The Encrypt and Decrypt functions are used to support servers upgraded from basic auth servers
+// The Encrypt and Decrypt functions used to be used to handle password encryption. 
+// They are included to support the migration away from basic auth servers.
 
 /**
  * If the data could not be encrypted or is invalid, returns `undefined`.
