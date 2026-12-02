@@ -1,6 +1,7 @@
 import z4 from "zod/v4";
 import { MongoClientDB } from "../../repository/Bootstrap";
 import { SetupStates } from "../accountSecurityUtilities";
+import {auth, Decrypt} from "../auth";
 
 const EMAIL_DOMAIN = "digitalpsych.org"
 
@@ -85,6 +86,9 @@ export async function runBasicAuthServerMigration() {
 
         // Clear credentials with deleted parents
         await clearDeletedParentCredentials()
+
+        // Hash passwords
+        await passwordMigration()
 
         console.groupEnd()
       console.log("Server upgrade migration complete.")
@@ -212,3 +216,41 @@ async function clearDeletedParentCredentials() {
   }
 }
 
+async function passwordMigration() {
+  const accountCollection = await MongoClientDB.collection("account")
+  
+  // Temporarily save the old encrypted password
+  await accountCollection.updateMany(
+    {providerId: 'credential', legacyPassword: {$exists: false}},
+    [{$set: {legacyPassword: "$password"}}]
+  )
+
+  const toUpdate = await accountCollection.aggregate([
+    {$match: {providerId: "credential"}},
+    {$match: {$expr: {$eq: ["$password", "$legacyPassword"]}}},
+  ])
+
+  const internalAdapter = (await auth.$context).internalAdapter
+  const hashPassword = (await auth.$context).password.hash
+
+  toUpdate.forEach(
+    async (account: any) => {
+      if (!account.legacyPassword) {return}
+      const decrypted:any = Decrypt(account.legacyPassword, "AES256")
+      await internalAdapter.updatePassword(account.userId, await hashPassword(decrypted))
+    }
+  )
+
+  console.log(`All passwords hashed`)
+
+  if (process.env.RUN_DESTRUCTIVE_UPGRADE_STEPS === "true") {
+    // Set the legacyPassword to a standard string to keep the migration idempotent
+    await accountCollection.updateMany(
+      {providerId: 'credential', legacyPassword: {$exists: false}},
+      [{$set: {legacyPassword: "redacted"}}]
+    )
+    console.log(`Cleared legacy passwords from accounts.`)
+  } else {
+    console.log(`Did not clear legacy passwords. Set RUN_DESTRUCTIVE_UPGRADE_STEPS=true in your environment to clear legacy passwords.`)
+  }
+}
