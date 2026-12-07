@@ -15,8 +15,8 @@ const credentialValidationRules = () => [
     .withMessage("Name is required")
     .isLength({ max: 50 })
     .withMessage("Name must be less than 50 characters")
-    .matches(/^[A-Za-z0-9\s]+$/)
-    .withMessage("Name can only contain letters, numbers, and spaces"),
+    .matches(/^[A-Za-z0-9\s'’-]+$/)
+    .withMessage("Name can only contain letters, numbers, spaces, hyphens, and apostrophes"),
   body("secret_key")
     .trim()
     .notEmpty()
