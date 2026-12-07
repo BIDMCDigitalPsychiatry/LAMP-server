@@ -459,7 +459,7 @@ const accountSetupPlugin = () => {
         async (ctx) => {
           if (!ctx.context.session) { return }
           const {session, user} = ctx.context.session;
-          if (user.usertype === "participant" || user.accountSetupState === SetupStates.TWO_FACTOR) {
+          if (user.userType === "participant" || user.accountSetupState === SetupStates.TWO_FACTOR) {
             return ctx.error("FORBIDDEN", {message: "403.oauth-setup-forbidden"})
           }
           const internalAdapter = ctx.context.internalAdapter
