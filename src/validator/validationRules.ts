@@ -1,5 +1,9 @@
 import { body } from "express-validator"
 
+// Names can be any printable text except < and >
+const NAME_PATTERN = /^[^<>\p{Cc}]+$/u
+const NAME_MESSAGE = "Name can't contain < or > or line breaks"
+
 const credentialValidationRules = () => [
   body("access_key")
     .trim()
@@ -15,8 +19,8 @@ const credentialValidationRules = () => [
     .withMessage("Name is required")
     .isLength({ max: 50 })
     .withMessage("Name must be less than 50 characters")
-    .matches(/^[A-Za-z0-9\s'’-]+$/)
-    .withMessage("Name can only contain letters, numbers, spaces, hyphens, and apostrophes"),
+    .matches(NAME_PATTERN)
+    .withMessage(NAME_MESSAGE),
   body("secret_key")
     .trim()
     .notEmpty()
@@ -30,8 +34,8 @@ const inputValidationRules = () => [
     .trim()
     .isLength({ max: 50 })
     .withMessage("Name must be less than 50 characters")
-    .matches(/^[A-Za-z0-9\s\_]+$/)
-    .withMessage("Name can only contain letters, numbers, and spaces"),
+    .matches(NAME_PATTERN)
+    .withMessage(NAME_MESSAGE),
 ]
 
 const sensorValidationRules = () => [
@@ -39,8 +43,8 @@ const sensorValidationRules = () => [
     .trim()
     .isLength({ max: 50 })
     .withMessage("Name must be less than 50 characters")
-    .matches(/^[A-Za-z0-9\s\_]+$/)
-    .withMessage("Name can only contain letters, numbers, and spaces"),
+    .matches(NAME_PATTERN)
+    .withMessage(NAME_MESSAGE),
   body("spec").trim().isLength({ max: 50 }).withMessage("spec must be less than 50 characters"),
   body("id").trim().isLength({ max: 50 }).withMessage("Id must be less than 50 characters"),
 ]
@@ -50,8 +54,8 @@ const activityValidationRules = () => [
     .trim()
     .isLength({ max: 50 })
     .withMessage("Name must be less than 50 characters")
-    .matches(/^[A-Za-z0-9\s\_]+$/)
-    .withMessage("Name can only contain letters, numbers, and spaces"),
+    .matches(NAME_PATTERN)
+    .withMessage(NAME_MESSAGE),
   body("spec").trim().isLength({ max: 50 }).withMessage("spec must be less than 50 characters"),
   body("id").trim().isLength({ max: 50 }).withMessage("Id must be less than 50 characters"),
 ]
@@ -61,8 +65,8 @@ const activitySpecValidationRules = () => [
     .trim()
     .isLength({ max: 50 })
     .withMessage("Name must be less than 50 characters")
-    .matches(/^[A-Za-z0-9\s\_]+$/)
-    .withMessage("Name can only contain letters, numbers, and spaces"),
+    .matches(NAME_PATTERN)
+    .withMessage(NAME_MESSAGE),
   body("description").trim().isLength({ max: 50 }).withMessage("decription must be less than 50 characters"),
   body("executable").trim().isLength({ max: 50 }).withMessage("executable must be less than 50 characters"),
 ]
