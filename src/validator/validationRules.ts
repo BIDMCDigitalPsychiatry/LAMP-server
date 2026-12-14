@@ -17,8 +17,8 @@ const credentialValidationRules = () => [
     .trim()
     .notEmpty()
     .withMessage("Name is required")
-    .isLength({ max: 50 })
-    .withMessage("Name must be less than 50 characters")
+    .isLength({ max: 200 })
+    .withMessage("Name must be less than 200 characters")
     .matches(NAME_PATTERN)
     .withMessage(NAME_MESSAGE),
   body("secret_key")
@@ -32,8 +32,8 @@ const credentialValidationRules = () => [
 const inputValidationRules = () => [
   body("name")
     .trim()
-    .isLength({ max: 50 })
-    .withMessage("Name must be less than 50 characters")
+    .isLength({ max: 200 })
+    .withMessage("Name must be less than 200 characters")
     .matches(NAME_PATTERN)
     .withMessage(NAME_MESSAGE),
 ]
@@ -41,8 +41,8 @@ const inputValidationRules = () => [
 const sensorValidationRules = () => [
   body("name")
     .trim()
-    .isLength({ max: 50 })
-    .withMessage("Name must be less than 50 characters")
+    .isLength({ max: 200 })
+    .withMessage("Name must be less than 200 characters")
     .matches(NAME_PATTERN)
     .withMessage(NAME_MESSAGE),
   body("spec").trim().isLength({ max: 50 }).withMessage("spec must be less than 50 characters"),
@@ -52,8 +52,8 @@ const sensorValidationRules = () => [
 const activityValidationRules = () => [
   body("name")
     .trim()
-    .isLength({ max: 50 })
-    .withMessage("Name must be less than 50 characters")
+    .isLength({ max: 200 })
+    .withMessage("Name must be less than 200 characters")
     .matches(NAME_PATTERN)
     .withMessage(NAME_MESSAGE),
   body("spec").trim().isLength({ max: 50 }).withMessage("spec must be less than 50 characters"),
@@ -63,8 +63,8 @@ const activityValidationRules = () => [
 const activitySpecValidationRules = () => [
   body("name")
     .trim()
-    .isLength({ max: 50 })
-    .withMessage("Name must be less than 50 characters")
+    .isLength({ max: 200 })
+    .withMessage("Name must be less than 200 characters")
     .matches(NAME_PATTERN)
     .withMessage(NAME_MESSAGE),
   body("description").trim().isLength({ max: 50 }).withMessage("decription must be less than 50 characters"),
