@@ -45,6 +45,7 @@ export async function _authorize(
   const authenticatedApiKey = authSubject.apiKey
   
   if (!!authenticatedApiKey && !(await checkApiKeyAccessLevel(actingUser, apiKeyAccessLevel))) {
+    await logRefusal(actingUser, authObject, authType, "api-key-level")
     throw new Error("403.security-context-out-of-scope")
   }
   
@@ -106,7 +107,30 @@ export async function _authorize(
       currentOwner = await TypeRepository._owner(currentOwner)
     }
   }
+  await logRefusal(actingUser, authObject, authType, "no-matching-rule")
   throw new Error("403.security-context-out-of-scope")
+}
+
+// One line per refusal, types and IDs only, so access these rules block shows up in the logs
+async function logRefusal(
+  actingUser: Session["user"],
+  authObject: string | null | undefined,
+  authType: string[],
+  reason: string
+) {
+  try {
+    const objectType = authObject ? await new Repository().getTypeRepository()._self_type(authObject) : "none"
+    console.warn(
+      `[authorize] refused ${JSON.stringify({
+        reason,
+        caller: actingUser.userType ?? "unknown",
+        callerId: actingUser.origin ?? null,
+        object: objectType,
+        objectId: authObject ?? null,
+        rules: authType,
+      })}`
+    )
+  } catch (e) {}
 }
 
 //function to get role of authorized user
