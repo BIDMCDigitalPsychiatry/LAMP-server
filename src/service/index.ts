@@ -1,6 +1,5 @@
 import { Router } from "express"
 import { QueryAPI } from "./Query"
-import { ListenerAPI } from "../utils/ListenerAPI"
 import { PushNotificationAPI } from "../utils/PushNotificationAPI"
 
 import { TypeService } from "./TypeService"
@@ -43,7 +42,10 @@ API.use(SensorSpecService.Router)
 API.use(SensorEventService.Router)
 API.use(ApiKeyService.Router)
 API.use(QueryAPI)
-API.use("/subscribe", ListenerAPI)
+// Removed: it streamed live study data without a login. 410 tells old callers it's gone
+API.use("/subscribe", (req, res) => {
+  res.status(410).json({ error: "410.subscribe-removed", message: "This endpoint was removed. See the LAMP-server release notes." })
+})
 API.use("/send", PushNotificationAPI)
 API.use("/system", SystemInfoAPI)
 
