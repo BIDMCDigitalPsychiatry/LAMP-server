@@ -442,7 +442,7 @@ CredentialService.Router.get(
         }
       }
     } else {
-      // Refused logins (like 403.oauth-forbidden for participants) come back as an error, not a redirect
+      // A refused login (such as 403.oauth-forbidden for a participant) returns an error, which is passed to the dashboard.
       const errorBody = await callbackResult.json().catch(() => null)
       if (errorBody?.message) {
         redirectUrl.searchParams.append("error", errorBody.message)

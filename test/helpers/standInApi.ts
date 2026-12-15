@@ -1,6 +1,7 @@
 import type { AddressInfo } from "net"
 
-// Researchers R1 and R2; study S1 (R1) holds participants P1, P2, activity A1 and sensor SEN1; study S2 (R2) holds P9 and A2
+// Test data: researcher R1 owns study S1, which has participants P1 and P2, activity A1 and sensor SEN1.
+// Researcher R2 owns study S2, which has participant P9 and activity A2.
 const types: Record<string, string> = {
   R1: "Researcher",
   R2: "Researcher",
@@ -26,7 +27,7 @@ const owners: Record<string, string | null> = {
   SEN1: "S1",
 }
 
-// Every repository call except the ownership lookups, so tests can check what reached the database
+// Records every repository call except ownership lookups, so tests can check what reached the database.
 export const repoCalls: { repo: string; method: string; args: any[] }[] = []
 
 function standInRepository(repo: string, overrides: Record<string, Function> = {}) {
@@ -94,7 +95,7 @@ export const authenticateSessionMock = {
   AuthFlag: { allowMobileToken: "allowMobileToken", skipFullSetupCheck: "skipFullSetupCheck" },
 }
 
-// The server's API routes with the same body parsing as app.ts, on a free local port
+// Starts the server's API routes on a free local port, with the same body parsing as app.ts.
 export async function startApi() {
   const express = (await import("express")).default
   const { default: API } = await import("../../src/service")

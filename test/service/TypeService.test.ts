@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-// Participant P1 and activity A1 in study S1 (researcher R1); A1 has one allowed and one researcher-only tag
+// Test data: P1 and A1 are in study S1 (researcher R1). A1 has one participant-readable tag and one researcher-only tag.
 const db = vi.hoisted(() => {
   const types: Record<string, string> = { R1: "Researcher", S1: "Study", P1: "Participant", A1: "Activity" }
   const owners: Record<string, string | null> = { R1: null, S1: "R1", P1: "S1", A1: "S1" }
@@ -32,7 +32,7 @@ vi.mock("../../src/middlewares/authenticateSession", () => ({ authenticateSessio
 vi.mock("../../src/utils/auth", () => ({}))
 vi.mock("../../src/utils/PushNotificationAPI", () => ({}))
 
-// Adds Number.parse, as at server startup
+// Defines Number.parse, as the server does at startup.
 import "../../src/utils"
 import { TypeService } from "../../src/service/TypeService"
 

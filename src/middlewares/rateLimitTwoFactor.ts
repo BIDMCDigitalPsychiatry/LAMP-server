@@ -1,12 +1,12 @@
 import { Request, Response } from "express"
 import { rateLimit } from "express-rate-limit"
 
-// Counts per logged-in user (runs after authenticateSession), so people sharing a network aren't limited together
+// Counts per signed-in user, not per IP address, so people on a shared network don't share a limit.
 const perUser = (req: Request, res: Response) => res.locals.actingUserContext.user.id
 
 const fifteenMinutes = 15 * 60 * 1000
 
-// Each send emails a new code, so cap sends (setup and resend share this count)
+// Each send emails a new code, so sends are limited. Setup and resend share this limit.
 export const twoFactorSendLimit = rateLimit({
   windowMs: fifteenMinutes,
   limit: 10,
@@ -15,7 +15,7 @@ export const twoFactorSendLimit = rateLimit({
   validate: { xForwardedForHeader: false },
 })
 
-// Only wrong codes count, so a 6-digit code can't be guessed
+// Only wrong codes count, so nobody can guess a 6-digit code by trying many.
 export const twoFactorVerifyLimit = rateLimit({
   windowMs: fifteenMinutes,
   limit: 10,

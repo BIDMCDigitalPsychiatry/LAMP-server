@@ -44,11 +44,11 @@ API.use(SensorSpecService.Router)
 API.use(SensorEventService.Router)
 API.use(ApiKeyService.Router)
 API.use(QueryAPI)
-// Removed: it streamed live study data without a login. 410 tells old callers it's gone
+// /subscribe was removed because it streamed live study data without a login. Old callers get 410 Gone.
 API.use("/subscribe", (req, res) => {
   res.status(410).json({ error: "410.subscribe-removed", message: "This endpoint was removed. See the LAMP-server release notes." })
 })
-// Pushes to any participant, so admins only (session or admin API key)
+// This can push to any participant, so only admins may use it (by session or admin API key).
 API.use(
   "/send",
   authenticateSession,

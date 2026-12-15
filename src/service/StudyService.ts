@@ -304,7 +304,7 @@ StudyService.Router.post(
           access_key: `${participant.id}@digitalpsych.org`,
           secret_key: participant.id,         // TODO: Verify that setting the password to the userId is corrent
           description: "Temporary Login",
-          // Same as CredentialService.create, or sign-in treats the participant as staff
+          // Mark the account as a participant, like CredentialService.create does. Otherwise sign-in treats it as staff.
           user_type: "participant",
           account_setup_state: SetupStates.NOT_REQUIRED,
         })

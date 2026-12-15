@@ -40,8 +40,8 @@ export async function _authorize(
   authType: Array<"self" | "sibling" | "parent"> /* 'root' = [] */,
   authObject?: string | null,
   apiKeyAccessLevel = ApiKeyAccessLevels.NONE,
-  // anyUser: any signed-in caller passes (spec reads)
-  // participantActivityRead: a participant may read an activity in their own study, or ("tag") only its readable tags
+  // anyUser: allow any signed-in user without an object (spec reads).
+  // participantActivityRead: let a participant read an activity in their study ("activity") or its allowed tags ("tag").
   options: { anyUser?: boolean; participantActivityRead?: "activity" | "tag"; tagKey?: string } = {},
 ):Promise<string|null|undefined> {
   const actingUser = authSubject.user
@@ -77,7 +77,7 @@ export async function _authorize(
     return actingUser.origin
   }
 
-  // Every rule below checks a specific object, so a request that names none is refused
+  // Every rule below needs an object to check, so refuse requests that don't name one.
   if (authObject === undefined || authObject === null || authObject === "") {
     await logRefusal(actingUser, authObject, authType, "no-object")
     throw new Error("403.security-context-out-of-scope")
@@ -92,7 +92,7 @@ export async function _authorize(
     let objectOwner = await TypeRepository._owner(authObject ?? "")
     let subjectOwner = await TypeRepository._owner(actingUser.origin ?? "")
     
-    // The broad sibling rule (same owner) is off; ALLOW_SIBLING_PERMISSIONS=true turns it back on in an emergency
+    // The old sibling rule (same owner means access) is off. ALLOW_SIBLING_PERMISSIONS=true restores it in an emergency.
     if (process.env.ALLOW_SIBLING_PERMISSIONS === "true" && authContains("sibling") && objectOwner === subjectOwner) {
       return actingUser.origin
     }
@@ -116,7 +116,7 @@ export async function _authorize(
   throw new Error("403.security-context-out-of-scope")
 }
 
-// Tags participants may read on their study's activities; PARTICIPANT_READABLE_ACTIVITY_TAGS (comma-separated) replaces the defaults
+// Activity tags participants can read in their own study. PARTICIPANT_READABLE_ACTIVITY_TAGS overrides these.
 const DEFAULT_PARTICIPANT_READABLE_ACTIVITY_TAGS = [
   "lamp.dashboard.activity_details",
   "lamp.dashboard.survey_description",
@@ -128,7 +128,7 @@ export function participantReadableActivityTags(): string[] {
   return configured.split(",").map((key) => key.trim()).filter((key) => key.length > 0)
 }
 
-// True only when the caller is a participant and the object is an activity in that participant's study
+// True only if the caller is a participant and the object is an activity in their study.
 async function isOwnStudyActivity(callerId: string | null | undefined, objectId: string | null | undefined) {
   if (!callerId || !objectId) return false
   const TypeRepository = new Repository().getTypeRepository()
@@ -142,7 +142,7 @@ async function isOwnStudyActivity(callerId: string | null | undefined, objectId:
   }
 }
 
-// One line per refusal, types and IDs only, so access these rules block shows up in the logs
+// Log one line per refusal, with only types and IDs, so blocked access shows up in the logs.
 async function logRefusal(
   actingUser: Session["user"],
   authObject: string | null | undefined,

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from "vitest"
 
-// Stand-in for the database lookups _authorize uses (same behavior as the Mongo TypeRepository)
+// Replaces the database lookups that _authorize uses, and behaves like the Mongo TypeRepository.
 const db = vi.hoisted(() => {
   const types: Record<string, string> = {
     R1: "Researcher",
