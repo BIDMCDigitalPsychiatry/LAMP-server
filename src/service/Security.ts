@@ -95,8 +95,8 @@ export async function _authorize(
     let objectOwner = await TypeRepository._owner(authObject ?? "")
     let subjectOwner = await TypeRepository._owner(actingUser.origin ?? "")
     
-    // Check if sibling permissions apply 
-    if (authContains("sibling") && objectOwner === subjectOwner) {
+    // The broad sibling rule (same owner) is off; ALLOW_SIBLING_PERMISSIONS=true turns it back on in an emergency
+    if (process.env.ALLOW_SIBLING_PERMISSIONS === "true" && authContains("sibling") && objectOwner === subjectOwner) {
       return actingUser.origin
     }
     
