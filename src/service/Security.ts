@@ -36,10 +36,12 @@ async function checkApiKeyAccessLevel(user:Session["user"], accessLevel:ApiKeyAc
 // - Additionally, the "type" array allows restricting hierarchical ownership of subject -> object.
 //   Use [] (empty array) to indicate that ONLY root credentials are allowed to (verb).
 export async function _authorize(
-  authSubject: ActingUserContext, 
-  authType: Array<"self" | "sibling" | "parent"> /* 'root' = [] */, 
+  authSubject: ActingUserContext,
+  authType: Array<"self" | "sibling" | "parent"> /* 'root' = [] */,
   authObject?: string | null,
   apiKeyAccessLevel = ApiKeyAccessLevels.NONE,
+  // participantActivityRead: a participant may read an activity in their own study (with tagKey: only a readable tag)
+  options: { participantActivityRead?: boolean; tagKey?: string } = {},
 ):Promise<string|null|undefined> {
   const actingUser = authSubject.user
   const authenticatedApiKey = authSubject.apiKey
@@ -107,8 +109,40 @@ export async function _authorize(
       currentOwner = await TypeRepository._owner(currentOwner)
     }
   }
+
+  if (options.participantActivityRead && (await isOwnStudyActivity(actingUser.origin, authObject))) {
+    if (options.tagKey === undefined || participantReadableActivityTags().includes(options.tagKey)) {
+      return actingUser.origin
+    }
+  }
   await logRefusal(actingUser, authObject, authType, "no-matching-rule")
   throw new Error("403.security-context-out-of-scope")
+}
+
+// Tags participants may read on their study's activities; PARTICIPANT_READABLE_ACTIVITY_TAGS (comma-separated) replaces the defaults
+const DEFAULT_PARTICIPANT_READABLE_ACTIVITY_TAGS = [
+  "lamp.dashboard.activity_details",
+  "lamp.dashboard.survey_description",
+  "lamp.dashboard.percentage_settings",
+]
+export function participantReadableActivityTags(): string[] {
+  const configured = process.env.PARTICIPANT_READABLE_ACTIVITY_TAGS
+  if (configured === undefined) return DEFAULT_PARTICIPANT_READABLE_ACTIVITY_TAGS
+  return configured.split(",").map((key) => key.trim()).filter((key) => key.length > 0)
+}
+
+// True only when the caller is a participant and the object is an activity in that participant's study
+async function isOwnStudyActivity(callerId: string | null | undefined, objectId: string | null | undefined) {
+  if (!callerId || !objectId) return false
+  const TypeRepository = new Repository().getTypeRepository()
+  try {
+    if ((await TypeRepository._self_type(callerId)) !== "Participant") return false
+    if ((await TypeRepository._self_type(objectId)) !== "Activity") return false
+    const study = await TypeRepository._owner(objectId)
+    return !!study && study === (await TypeRepository._owner(callerId))
+  } catch (e) {
+    return false
+  }
 }
 
 // One line per refusal, types and IDs only, so access these rules block shows up in the logs

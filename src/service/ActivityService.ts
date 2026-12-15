@@ -66,7 +66,9 @@ export class ActivityService {
 
   public static async get(actingUserContext: ActingUserContext, activity_id: string) {
     const ActivityRepository = new Repository().getActivityRepository()
-    const response: any = await _authorize(actingUserContext, ["self", "sibling", "parent"], activity_id, ApiKeyAccessLevels.STANDARD)
+    const response: any = await _authorize(actingUserContext, ["self", "sibling", "parent"], activity_id, ApiKeyAccessLevels.STANDARD, {
+      participantActivityRead: true,
+    })
     return await ActivityRepository._select(activity_id, false)
   }
 
