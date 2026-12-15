@@ -56,7 +56,9 @@ app.use(
     maxAge: 86400, // Access-Control-Max-Age is 24 hours
   })
 )
-app.use(morgan(":method :url :status - :response-time ms"))
+// One-time login tokens are part of the URL, so log a redacted copy
+morgan.token("safe-url", (req: any) => (req.originalUrl || req.url).replace(/(\/one-time-token\/)[^/?#]+/, "$1[redacted]"))
+app.use(morgan(":method :safe-url :status - :response-time ms"))
 app.use(express.urlencoded({ extended: true }))
 
 // Auth utility routes
