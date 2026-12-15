@@ -115,6 +115,10 @@ export async function startApi() {
     })
     return { status: res.status, body: await res.json() }
   }
+  const get = async (user: string, path: string) => {
+    const res = await fetch(`${base}${path}`, { headers: { "x-test-user": user } })
+    return { status: res.status, body: await res.json() }
+  }
   const close = () => new Promise((resolve) => server.close(resolve))
-  return { base, query, close }
+  return { base, query, get, close }
 }
