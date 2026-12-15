@@ -14,5 +14,5 @@
     "allowSyntheticDefaultImports": true,
     "skipLibCheck": true
   },
-  "exclude": ["node_modules", "build", "test", "vitest.config.ts"]
+  "exclude": ["node_modules", "build", "test", "vitest.config.mts"]
 }
