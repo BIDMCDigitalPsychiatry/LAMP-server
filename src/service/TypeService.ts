@@ -44,7 +44,7 @@ export class TypeService {
     const TypeRepository = new Repository().getTypeRepository()
 
     const response: any = await _authorize(actingUserContext, ["self", "sibling", "parent"], type_id, ApiKeyAccessLevels.STANDARD, {
-      participantActivityRead: true,
+      participantActivityRead: "tag",
       tagKey: attachment_key,
     })
     let obj

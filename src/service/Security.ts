@@ -40,8 +40,8 @@ export async function _authorize(
   authType: Array<"self" | "sibling" | "parent"> /* 'root' = [] */,
   authObject?: string | null,
   apiKeyAccessLevel = ApiKeyAccessLevels.NONE,
-  // participantActivityRead: a participant may read an activity in their own study (with tagKey: only a readable tag)
-  options: { participantActivityRead?: boolean; tagKey?: string } = {},
+  // participantActivityRead: a participant may read an activity in their own study, or ("tag") only its readable tags
+  options: { participantActivityRead?: "activity" | "tag"; tagKey?: string } = {},
 ):Promise<string|null|undefined> {
   const actingUser = authSubject.user
   const authenticatedApiKey = authSubject.apiKey
@@ -111,7 +111,7 @@ export async function _authorize(
   }
 
   if (options.participantActivityRead && (await isOwnStudyActivity(actingUser.origin, authObject))) {
-    if (options.tagKey === undefined || participantReadableActivityTags().includes(options.tagKey)) {
+    if (options.participantActivityRead === "activity" || participantReadableActivityTags().includes(options.tagKey ?? "")) {
       return actingUser.origin
     }
   }

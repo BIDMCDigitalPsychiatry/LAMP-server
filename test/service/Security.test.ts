@@ -188,7 +188,8 @@ describe("sibling rule (off by default)", () => {
 })
 
 describe("participant activity reads", () => {
-  const read = { participantActivityRead: true }
+  const read = { participantActivityRead: "activity" as const }
+  const tagRead = { participantActivityRead: "tag" as const }
 
   it("lets a participant read an activity in their own study", async () => {
     await expect(_authorize(participant("P1"), ALL, "A1", ApiKeyAccessLevels.STANDARD, read)).resolves.toBe("P1")
@@ -210,18 +211,27 @@ describe("participant activity reads", () => {
   it("allows the default tags and refuses others", async () => {
     for (const tagKey of DEFAULT_TAGS) {
       await expect(
-        _authorize(participant("P1"), ALL, "A1", ApiKeyAccessLevels.STANDARD, { ...read, tagKey })
+        _authorize(participant("P1"), ALL, "A1", ApiKeyAccessLevels.STANDARD, { ...tagRead, tagKey })
       ).resolves.toBe("P1")
     }
     await expect(
-      _authorize(participant("P1"), ALL, "A1", ApiKeyAccessLevels.STANDARD, { ...read, tagKey: "team.report.html" })
+      _authorize(participant("P1"), ALL, "A1", ApiKeyAccessLevels.STANDARD, { ...tagRead, tagKey: "team.report.html" })
+    ).rejects.toThrow(REFUSED)
+  })
+
+  it("refuses a tag read with no key", async () => {
+    await expect(_authorize(participant("P1"), ALL, "A1", ApiKeyAccessLevels.STANDARD, tagRead)).rejects.toThrow(
+      REFUSED
+    )
+    await expect(
+      _authorize(participant("P1"), ALL, "A1", ApiKeyAccessLevels.STANDARD, { ...tagRead, tagKey: "" })
     ).rejects.toThrow(REFUSED)
   })
 
   it("uses PARTICIPANT_READABLE_ACTIVITY_TAGS in place of the defaults", async () => {
     process.env.PARTICIPANT_READABLE_ACTIVITY_TAGS = " team.custom.key , lamp.dashboard.activity_details ,"
     const tag = (tagKey: string) =>
-      _authorize(participant("P1"), ALL, "A1", ApiKeyAccessLevels.STANDARD, { ...read, tagKey })
+      _authorize(participant("P1"), ALL, "A1", ApiKeyAccessLevels.STANDARD, { ...tagRead, tagKey })
     await expect(tag("team.custom.key")).resolves.toBe("P1")
     await expect(tag("lamp.dashboard.activity_details")).resolves.toBe("P1")
     await expect(tag("lamp.dashboard.survey_description")).rejects.toThrow(REFUSED)
@@ -230,7 +240,7 @@ describe("participant activity reads", () => {
   it("allows no tags when PARTICIPANT_READABLE_ACTIVITY_TAGS is empty", async () => {
     process.env.PARTICIPANT_READABLE_ACTIVITY_TAGS = ""
     await expect(
-      _authorize(participant("P1"), ALL, "A1", ApiKeyAccessLevels.STANDARD, { ...read, tagKey: DEFAULT_TAGS[0] })
+      _authorize(participant("P1"), ALL, "A1", ApiKeyAccessLevels.STANDARD, { ...tagRead, tagKey: DEFAULT_TAGS[0] })
     ).rejects.toThrow(REFUSED)
     await expect(_authorize(participant("P1"), ALL, "A1", ApiKeyAccessLevels.STANDARD, read)).resolves.toBe("P1")
   })
