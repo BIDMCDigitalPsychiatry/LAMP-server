@@ -6,8 +6,8 @@ import { Repository, ApiResponseHeaders } from "../repository/Bootstrap"
 import { ActingUserContext, authenticateSession } from "../middlewares/authenticateSession"
 import { Session } from "../utils/auth"
 import { SetupStates } from "../utils/accountSecurityUtilities"
-const { inputValidationRules } = require("../validator/validationRules")
-const { validateRequest } = require("../middlewares/validateRequest")
+import { inputValidationRules } from "../validator/validationRules"
+import { validateRequest } from "../middlewares/validateRequest"
 
 export class StudyService {
   public static _name = "Study"

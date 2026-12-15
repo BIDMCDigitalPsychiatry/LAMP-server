@@ -4,9 +4,9 @@ const jsonata = require("../utils/jsonata") // FIXME: REPLACE THIS LATER WHEN TH
 import { Repository, ApiResponseHeaders } from "../repository/Bootstrap"
 import { ActingUserContext, authenticateSession } from "../middlewares/authenticateSession"
 import { Session } from "../utils/auth"
-const { sensorValidationRules } = require("../validator/validationRules")
+import { sensorValidationRules } from "../validator/validationRules"
 
-const { validateRequest } = require("../middlewares/validateRequest")
+import { validateRequest } from "../middlewares/validateRequest"
 
 export class SensorSpecService {
   public static _name = "SensorSpec"

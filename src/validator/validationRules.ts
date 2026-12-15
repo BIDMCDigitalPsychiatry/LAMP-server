@@ -71,7 +71,7 @@ const activitySpecValidationRules = () => [
   body("executable").trim().isLength({ max: 50 }).withMessage("executable must be less than 50 characters"),
 ]
 
-module.exports = {
+export {
   credentialValidationRules,
   inputValidationRules,
   sensorValidationRules,

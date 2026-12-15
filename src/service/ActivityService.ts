@@ -5,8 +5,8 @@ const jsonata = require("../utils/jsonata") // FIXME: REPLACE THIS LATER WHEN TH
 import { Repository, ApiResponseHeaders } from "../repository/Bootstrap"
 import { ActingUserContext, authenticateSession, AuthFlag, configureAuth } from "../middlewares/authenticateSession"
 import { Session } from "../utils/auth"
-const { activityValidationRules } = require("../validator/validationRules")
-const { validateRequest } = require("../middlewares/validateRequest")
+import { activityValidationRules } from "../validator/validationRules"
+import { validateRequest } from "../middlewares/validateRequest"
 
 export class ActivityService {
   public static _name = "Activity"

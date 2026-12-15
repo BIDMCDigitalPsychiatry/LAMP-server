@@ -2,8 +2,8 @@ import { Request, response, Response, Router } from "express"
 import { _authorize, ApiKeyAccessLevels } from "./Security"
 const jsonata = require("../utils/jsonata") // FIXME: REPLACE THIS LATER WHEN THE PACKAGE IS FIXED
 import { Repository, ApiResponseHeaders } from "../repository/Bootstrap"
-const { credentialValidationRules } = require("../validator/validationRules")
-const { validateRequest } = require("../middlewares/validateRequest")
+import { credentialValidationRules } from "../validator/validationRules"
+import { validateRequest } from "../middlewares/validateRequest"
 import { ActingUserContext, authenticateSession, AuthFlag, configureAuth } from "../middlewares/authenticateSession"
 import { twoFactorSendLimit, twoFactorVerifyLimit } from "../middlewares/rateLimitTwoFactor"
 import { auth, convertSetCookieToCookie, Session } from "../utils/auth"
