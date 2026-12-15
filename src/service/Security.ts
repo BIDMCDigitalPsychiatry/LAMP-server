@@ -40,8 +40,9 @@ export async function _authorize(
   authType: Array<"self" | "sibling" | "parent"> /* 'root' = [] */,
   authObject?: string | null,
   apiKeyAccessLevel = ApiKeyAccessLevels.NONE,
+  // anyUser: any signed-in caller passes (spec reads)
   // participantActivityRead: a participant may read an activity in their own study, or ("tag") only its readable tags
-  options: { participantActivityRead?: "activity" | "tag"; tagKey?: string } = {},
+  options: { anyUser?: boolean; participantActivityRead?: "activity" | "tag"; tagKey?: string } = {},
 ):Promise<string|null|undefined> {
   const actingUser = authSubject.user
   const authenticatedApiKey = authSubject.apiKey
@@ -52,20 +53,7 @@ export async function _authorize(
   }
   
   const TypeRepository = new Repository().getTypeRepository()
-  
-  function authMatches(testAuthType: Array<"self" | "sibling" | "parent">): boolean {
-    // Returns true if the the provided authType matches the one passed into the function and false otherwise
-    if (testAuthType.length !== authType.length) {
-      return false
-    }
-    for (let permission of testAuthType) {
-      if (!authType.includes(permission)) {
-        return false
-      }
-    }
-    return true
-  }
-  
+
   function authContains(permission: "self" | "sibling" | "parent"): boolean {
     // Returns true if the provided permission is included in the authType passed to _authorize
     return authType.includes(permission)
@@ -85,9 +73,18 @@ export async function _authorize(
     return actingUser.origin
   }
 
+  if (options.anyUser) {
+    return actingUser.origin
+  }
+
+  // Every rule below checks a specific object, so a request that names none is refused
+  if (authObject === undefined || authObject === null || authObject === "") {
+    await logRefusal(actingUser, authObject, authType, "no-object")
+    throw new Error("403.security-context-out-of-scope")
+  }
+
   // Check if self permissions apply
-  if (authType.includes("self") && actingUser.origin === authObject || 
-  authMatches(["self", "sibling", "parent"]) && authObject === undefined) {
+  if (authType.includes("self") && actingUser.origin === authObject) {
     return actingUser.origin
   }
   

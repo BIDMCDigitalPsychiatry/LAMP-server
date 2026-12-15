@@ -124,6 +124,34 @@ describe("admin-only checks", () => {
   })
 })
 
+describe("requests that name no object", () => {
+  it("are refused for researchers and participants", async () => {
+    for (const caller of [researcher("R1"), participant("P1")]) {
+      for (const object of [undefined, null, ""]) {
+        await expect(_authorize(caller, ALL, object)).rejects.toThrow(REFUSED)
+        await expect(_authorize(caller, ["self", "parent"], object)).rejects.toThrow(REFUSED)
+      }
+    }
+  })
+
+  it("are still allowed for an admin", async () => {
+    await expect(_authorize(admin(), ALL, undefined)).resolves.toBeNull()
+  })
+
+  it("are allowed for any signed-in user when the check says so", async () => {
+    await expect(_authorize(researcher("R1"), ALL, undefined, ApiKeyAccessLevels.NONE, { anyUser: true })).resolves.toBe("R1")
+    await expect(_authorize(participant("P1"), ALL, undefined, ApiKeyAccessLevels.NONE, { anyUser: true })).resolves.toBe("P1")
+  })
+
+  it("still apply the API key level when open to any user", async () => {
+    const anyUser = { anyUser: true }
+    await expect(_authorize(researcher("R1", KEY), ALL, undefined, ApiKeyAccessLevels.RESEARCHER, anyUser)).resolves.toBe("R1")
+    await expect(_authorize(participant("P1", KEY), ALL, undefined, ApiKeyAccessLevels.RESEARCHER, anyUser)).rejects.toThrow(
+      REFUSED
+    )
+  })
+})
+
 describe('"me"', () => {
   it("means the caller's own ID", async () => {
     await expect(_authorize(participant("P1"), ["self"], "me")).resolves.toBe("P1")
@@ -261,6 +289,16 @@ describe("refusal logging", () => {
       object: "Participant",
       objectId: "P2",
       rules: ALL,
+    })
+  })
+
+  it("names refusals for a missing object", async () => {
+    await expect(_authorize(participant("P1"), ALL, undefined)).rejects.toThrow(REFUSED)
+    expect(logged()).toHaveLength(1)
+    expect(JSON.parse(logged()[0].slice("[authorize] refused ".length))).toMatchObject({
+      reason: "no-object",
+      object: "none",
+      objectId: null,
     })
   })
 
