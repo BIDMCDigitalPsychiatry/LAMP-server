@@ -15,6 +15,8 @@ import { SensorSpecService } from "./SensorSpecService"
 import { SensorEventService } from "./SensorEventService"
 import { SystemInfoAPI } from "../utils/SystemInfoAPI"
 import { ApiKeyService } from "./ApiKeyService"
+import { authenticateSession } from "../middlewares/authenticateSession"
+import { _authorize, ApiKeyAccessLevels } from "./Security"
 
 export { TypeService } from "./TypeService"
 export { CredentialService } from "./CredentialService"
@@ -46,7 +48,20 @@ API.use(QueryAPI)
 API.use("/subscribe", (req, res) => {
   res.status(410).json({ error: "410.subscribe-removed", message: "This endpoint was removed. See the LAMP-server release notes." })
 })
-API.use("/send", PushNotificationAPI)
+// Pushes to any participant, so admins only (session or admin API key)
+API.use(
+  "/send",
+  authenticateSession,
+  async (req, res, next) => {
+    try {
+      await _authorize(res.locals.actingUserContext, [], null, ApiKeyAccessLevels.SYSTEM_ADMIN)
+      next()
+    } catch (e: any) {
+      res.status(403).json({ error: e.message })
+    }
+  },
+  PushNotificationAPI
+)
 API.use("/system", SystemInfoAPI)
 
 export default API
