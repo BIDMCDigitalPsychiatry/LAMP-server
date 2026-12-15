@@ -9,6 +9,8 @@ const validateRequest = (req: Request, res: Response, next: NextFunction) => {
       message: err.msg,
     }))
     return res.status(400).json({
+      // The dashboard reads the "error" field, as it does for other API errors.
+      error: extractedErrors.map((e: any) => e.message).join(" "),
       status: "error",
       errors: extractedErrors,
     })
@@ -16,6 +18,4 @@ const validateRequest = (req: Request, res: Response, next: NextFunction) => {
   next()
 }
 
-module.exports = {
-  validateRequest,
-}
+export { validateRequest }

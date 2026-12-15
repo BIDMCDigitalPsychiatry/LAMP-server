@@ -1,6 +1,5 @@
 import { Router } from "express"
 import { QueryAPI } from "./Query"
-import { ListenerAPI } from "../utils/ListenerAPI"
 import { PushNotificationAPI } from "../utils/PushNotificationAPI"
 
 import { TypeService } from "./TypeService"
@@ -16,6 +15,8 @@ import { SensorSpecService } from "./SensorSpecService"
 import { SensorEventService } from "./SensorEventService"
 import { SystemInfoAPI } from "../utils/SystemInfoAPI"
 import { ApiKeyService } from "./ApiKeyService"
+import { authenticateSession } from "../middlewares/authenticateSession"
+import { _authorize, ApiKeyAccessLevels } from "./Security"
 
 export { TypeService } from "./TypeService"
 export { CredentialService } from "./CredentialService"
@@ -43,8 +44,24 @@ API.use(SensorSpecService.Router)
 API.use(SensorEventService.Router)
 API.use(ApiKeyService.Router)
 API.use(QueryAPI)
-API.use("/subscribe", ListenerAPI)
-API.use("/send", PushNotificationAPI)
+// /subscribe was removed because it streamed live study data without a login. Old callers get 410 Gone.
+API.use("/subscribe", (req, res) => {
+  res.status(410).json({ error: "410.subscribe-removed", message: "This endpoint was removed. See the LAMP-server release notes." })
+})
+// This can push to any participant, so only admins may use it (by session or admin API key).
+API.use(
+  "/send",
+  authenticateSession,
+  async (req, res, next) => {
+    try {
+      await _authorize(res.locals.actingUserContext, [], null, ApiKeyAccessLevels.SYSTEM_ADMIN)
+      next()
+    } catch (e: any) {
+      res.status(403).json({ error: e.message })
+    }
+  },
+  PushNotificationAPI
+)
 API.use("/system", SystemInfoAPI)
 
 export default API

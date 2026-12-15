@@ -36,33 +36,24 @@ async function checkApiKeyAccessLevel(user:Session["user"], accessLevel:ApiKeyAc
 // - Additionally, the "type" array allows restricting hierarchical ownership of subject -> object.
 //   Use [] (empty array) to indicate that ONLY root credentials are allowed to (verb).
 export async function _authorize(
-  authSubject: ActingUserContext, 
-  authType: Array<"self" | "sibling" | "parent"> /* 'root' = [] */, 
+  authSubject: ActingUserContext,
+  authType: Array<"self" | "sibling" | "parent"> /* 'root' = [] */,
   authObject?: string | null,
   apiKeyAccessLevel = ApiKeyAccessLevels.NONE,
+  // anyUser: allow any signed-in user without an object (spec reads).
+  // participantActivityRead: let a participant read an activity in their study ("activity") or its allowed tags ("tag").
+  options: { anyUser?: boolean; participantActivityRead?: "activity" | "tag"; tagKey?: string } = {},
 ):Promise<string|null|undefined> {
   const actingUser = authSubject.user
   const authenticatedApiKey = authSubject.apiKey
   
   if (!!authenticatedApiKey && !(await checkApiKeyAccessLevel(actingUser, apiKeyAccessLevel))) {
+    await logRefusal(actingUser, authObject, authType, "api-key-level")
     throw new Error("403.security-context-out-of-scope")
   }
   
   const TypeRepository = new Repository().getTypeRepository()
-  
-  function authMatches(testAuthType: Array<"self" | "sibling" | "parent">): boolean {
-    // Returns true if the the provided authType matches the one passed into the function and false otherwise
-    if (testAuthType.length !== authType.length) {
-      return false
-    }
-    for (let permission of testAuthType) {
-      if (!authType.includes(permission)) {
-        return false
-      }
-    }
-    return true
-  }
-  
+
   function authContains(permission: "self" | "sibling" | "parent"): boolean {
     // Returns true if the provided permission is included in the authType passed to _authorize
     return authType.includes(permission)
@@ -82,9 +73,18 @@ export async function _authorize(
     return actingUser.origin
   }
 
+  if (options.anyUser) {
+    return actingUser.origin
+  }
+
+  // Every rule below needs an object to check, so refuse requests that don't name one.
+  if (authObject === undefined || authObject === null || authObject === "") {
+    await logRefusal(actingUser, authObject, authType, "no-object")
+    throw new Error("403.security-context-out-of-scope")
+  }
+
   // Check if self permissions apply
-  if (authType.includes("self") && actingUser.origin === authObject || 
-  authMatches(["self", "sibling", "parent"]) && authObject === undefined) {
+  if (authType.includes("self") && actingUser.origin === authObject) {
     return actingUser.origin
   }
   
@@ -92,8 +92,8 @@ export async function _authorize(
     let objectOwner = await TypeRepository._owner(authObject ?? "")
     let subjectOwner = await TypeRepository._owner(actingUser.origin ?? "")
     
-    // Check if sibling permissions apply 
-    if (authContains("sibling") && objectOwner === subjectOwner) {
+    // The old sibling rule (same owner means access) is off. ALLOW_SIBLING_PERMISSIONS=true restores it in an emergency.
+    if (process.env.ALLOW_SIBLING_PERMISSIONS === "true" && authContains("sibling") && objectOwner === subjectOwner) {
       return actingUser.origin
     }
     
@@ -106,7 +106,62 @@ export async function _authorize(
       currentOwner = await TypeRepository._owner(currentOwner)
     }
   }
+
+  if (options.participantActivityRead && (await isOwnStudyActivity(actingUser.origin, authObject))) {
+    if (options.participantActivityRead === "activity" || participantReadableActivityTags().includes(options.tagKey ?? "")) {
+      return actingUser.origin
+    }
+  }
+  await logRefusal(actingUser, authObject, authType, "no-matching-rule")
   throw new Error("403.security-context-out-of-scope")
+}
+
+// Activity tags participants can read in their own study. PARTICIPANT_READABLE_ACTIVITY_TAGS overrides these.
+const DEFAULT_PARTICIPANT_READABLE_ACTIVITY_TAGS = [
+  "lamp.dashboard.activity_details",
+  "lamp.dashboard.survey_description",
+  "lamp.dashboard.percentage_settings",
+]
+export function participantReadableActivityTags(): string[] {
+  const configured = process.env.PARTICIPANT_READABLE_ACTIVITY_TAGS
+  if (configured === undefined) return DEFAULT_PARTICIPANT_READABLE_ACTIVITY_TAGS
+  return configured.split(",").map((key) => key.trim()).filter((key) => key.length > 0)
+}
+
+// True only if the caller is a participant and the object is an activity in their study.
+async function isOwnStudyActivity(callerId: string | null | undefined, objectId: string | null | undefined) {
+  if (!callerId || !objectId) return false
+  const TypeRepository = new Repository().getTypeRepository()
+  try {
+    if ((await TypeRepository._self_type(callerId)) !== "Participant") return false
+    if ((await TypeRepository._self_type(objectId)) !== "Activity") return false
+    const study = await TypeRepository._owner(objectId)
+    return !!study && study === (await TypeRepository._owner(callerId))
+  } catch (e) {
+    return false
+  }
+}
+
+// Log one line per refusal, with only types and IDs, so blocked access shows up in the logs.
+async function logRefusal(
+  actingUser: Session["user"],
+  authObject: string | null | undefined,
+  authType: string[],
+  reason: string
+) {
+  try {
+    const objectType = authObject ? await new Repository().getTypeRepository()._self_type(authObject) : "none"
+    console.warn(
+      `[authorize] refused ${JSON.stringify({
+        reason,
+        caller: actingUser.userType ?? "unknown",
+        callerId: actingUser.origin ?? null,
+        object: objectType,
+        objectId: authObject ?? null,
+        rules: authType,
+      })}`
+    )
+  } catch (e) {}
 }
 
 //function to get role of authorized user

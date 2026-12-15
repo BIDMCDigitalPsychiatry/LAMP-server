@@ -21,7 +21,7 @@ export class CredentialRepository implements CredentialInterface {
 
     if (res.length !== 0) return (res[0] as any).origin
     else {
-      throw new Error("403.no-such-credentials")
+      throw new Error("401.no-such-credentials")
     }
   }
 
@@ -128,6 +128,12 @@ export class CredentialRepository implements CredentialInterface {
       throw new Error("404.no-such-credentials")
     }
 
+    // Failed sign-ins are counted per lowercase login name, so changing letter case doesn't reset the count.
+    const lockKey = accessKey.trim().toLowerCase()
+    if (isLocked(lockKey)) {
+      throw new Error("429.account-locked")
+    }
+
     try {
       // Sign in user allowing for either username sign in, or email sign in
       let res
@@ -149,11 +155,11 @@ export class CredentialRepository implements CredentialInterface {
       }
 
       // If the login attempt in successful, clear the failed login attempt count
-      clearAttempts(accessKey)
+      clearAttempts(lockKey)
       return res as any
     }
     catch(err) {
-      recordFailedAttempts(accessKey)
+      recordFailedAttempts(lockKey)
       throw new Error(`404.no-such-credentials: ${err}`)
     }
   }

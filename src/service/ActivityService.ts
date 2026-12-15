@@ -5,8 +5,8 @@ const jsonata = require("../utils/jsonata") // FIXME: REPLACE THIS LATER WHEN TH
 import { Repository, ApiResponseHeaders } from "../repository/Bootstrap"
 import { ActingUserContext, authenticateSession, AuthFlag, configureAuth } from "../middlewares/authenticateSession"
 import { Session } from "../utils/auth"
-const { activityValidationRules } = require("../validator/validationRules")
-const { validateRequest } = require("../middlewares/validateRequest")
+import { activityValidationRules } from "../validator/validationRules"
+import { validateRequest } from "../middlewares/validateRequest"
 
 export class ActivityService {
   public static _name = "Activity"
@@ -66,7 +66,9 @@ export class ActivityService {
 
   public static async get(actingUserContext: ActingUserContext, activity_id: string) {
     const ActivityRepository = new Repository().getActivityRepository()
-    const response: any = await _authorize(actingUserContext, ["self", "sibling", "parent"], activity_id, ApiKeyAccessLevels.STANDARD)
+    const response: any = await _authorize(actingUserContext, ["self", "sibling", "parent"], activity_id, ApiKeyAccessLevels.STANDARD, {
+      participantActivityRead: "activity",
+    })
     return await ActivityRepository._select(activity_id, false)
   }
 
