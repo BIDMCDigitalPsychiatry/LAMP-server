@@ -991,7 +991,8 @@ async function signJWT(payload: any) {
   return result
 }
 
-// The Encrypt and Decrypt functions are used to support servers upgraded from basic auth servers
+// The Encrypt and Decrypt functions used to be used to handle password encryption. 
+// They are included to support the migration away from basic auth servers.
 
 /**
  * If the data could not be encrypted or is invalid, returns `undefined`.

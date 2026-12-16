@@ -1,6 +1,7 @@
 import z4 from "zod/v4";
 import { MongoClientDB } from "../../repository/Bootstrap";
 import { SetupStates } from "../accountSecurityUtilities";
+import {auth, Decrypt} from "../auth";
 
 const EMAIL_DOMAIN = "digitalpsych.org"
 
@@ -211,4 +212,3 @@ async function clearDeletedParentCredentials() {
     console.log(`Did not delete credentials. Set RUN_DESTRUCTIVE_UPGRADE_STEPS=true in your environment to delete credentials.`)
   }
 }
-
