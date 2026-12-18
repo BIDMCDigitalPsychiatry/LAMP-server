@@ -1,65 +1,80 @@
-import { auth, Decrypt } from "../auth"
+import { Decrypt } from "../auth"
 import { MongoClientDB } from "../../repository/Bootstrap";
+import { hashPassword } from "better-auth/crypto";
 
 async function passwordMigration() {
     const accountCollection = await MongoClientDB.collection("account")
-
-    // Temporarily save the old encrypted password
-    await accountCollection.updateMany(
-        { providerId: 'credential', passwordHashedAt: { $exists: false } },
-        [{ $set: { legacyPassword: "$password" } }]
-    )
-
-    const toUpdate = await accountCollection.aggregate([
-        { $match: { providerId: "credential", passwordHashedAt: { $exists: false } } },
-        { $match: { $expr: { $eq: ["$password", "$legacyPassword"] } } },
-    ]).toArray()
-
-    const internalAdapter = (await auth.$context).internalAdapter
-    const hashPassword = (await auth.$context).password.hash
-
-    const succeeded: any = []
-    const failed: any = []
-
-    for (let account of toUpdate) {
-        if (!account.legacyPassword) { continue }
-        const decrypted: any = Decrypt(account.legacyPassword, "AES256")
-        if (decrypted) {
-            try {
-                await internalAdapter.updatePassword(account.userId, await hashPassword(decrypted))
-                await accountCollection.updateOne({ _id: account._id }, { $set: { passwordHashedAt: new Date() } })
-                succeeded.push(account._id)
-            } catch (e) {
-                failed.push(account._id)
-            }
-        } else {
-            failed.push(account._id)
+    console.log(`Found ${await accountCollection.countDocuments({providerId: "credential", passwordHashed: {$exists: false}})} accounts without a hashed password.`)
+    
+    // Create a list of update statements
+    let updateCommands:any = []
+    await (await accountCollection.find({providerId: "credential", passwordHashed: {$exists: false}})).forEach(
+        (account:any) => {
+            updateCommands.push(
+                (async () => ({
+                    updateOne: {
+                        filter: {_id: account._id},
+                        update: {
+                            $set: {passwordHashed: await hashPassword(Decrypt(account.password, "AES256") || "")}
+                        }
+                    }
+                }))()
+            )
         }
+    )
+    updateCommands = await Promise.all(updateCommands)
+    
+    if (!updateCommands.length) {
+        console.log(`No accounts without hashed passwords.`)
+        return
     }
 
-    console.log(`Hashed passwords for ${succeeded.length} accounts.`)
-    if (failed.length) {
-        console.log(`Failed to hash passwords the following ${failed.length} accounts: `)
-        console.log(failed)
+    console.log(`Preparing to hash passwords for ${updateCommands.length} accounts.`)
+    
+    // Run update commands in batches
+    const updateBatchSize = 25
+    let updatedCount = 0
+    while (updateCommands.length) {
+        const r = await accountCollection.bulkWrite(updateCommands.slice(0, updateBatchSize))
+        updateCommands = updateCommands.slice(updateBatchSize)
+        updatedCount += r.modifiedCount
     }
+    console.log(`Successfully hashed ${updatedCount} passwords.`)
 }
 
 
 export const passwordHashMigration = {
     run: passwordMigration,
-    mayRun: () => {return process.env.USE_LEGACY_PASSWORD_HASHING !== "true"},
-    mayNotRunReason: "Set USE_LEGACY_PASSWORD_HASHING=false in your environment to run this migration.",
+    mayRun: async () => {
+        const accountCollection = await MongoClientDB.collection("account")
+        return await accountCollection.countDocuments({providerId: "credential", passwordHashed: {$exists: false}, password: {$exists: true}})
+    },
+    mayNotRunReason: "There are no accounts with unhashed passwords.",
 }
 
 export const clearLegacyPasswordsMigration = {
     run: async function () {
         const accountCollection = await MongoClientDB.collection("account")
-        const updateResult = await accountCollection.updateMany(
-            { providerId: "credential", legacyPassword: { $exists: true }, passwordHashedAt: { $exists: true } },
-            [{ $unset: "legacyPassword" }]
+        const credentialCollection = await MongoClientDB.collection("credential")
+
+        let updateResult = await accountCollection.updateMany(
+            { providerId: "credential", password: { $exists: true }},
+            [{ $unset: "password" }]
         )
         console.log(`Cleared legacy passwords for ${updateResult?.modifiedCount} accounts.`)
+        
+        updateResult = await credentialCollection.updateMany(
+            {secret_key: { $exists: true }},
+            [{ $unset: "secret_key" }]
+        )
+        console.log(`Cleared legacy passwords for ${updateResult?.modifiedCount} credentials.`)
     },
-    mayRun: () => {return process.env.RUN_DESTRUCTIVE_UPGRADE_STEPS === "true"},
-    mayNotRunReason: "This data migration deletes legacy passwords permanently. Set RUN_DESTRUCTIVE_UPGRADE_STEPS to 'true' in your environment.",
+    mayRun: async () => {
+        if (process.env.RUN_DESTRUCTIVE_UPGRADE_STEPS === "true") {
+            const accountCollection = await MongoClientDB.collection("account")
+            return (await accountCollection.countDocuments({providerId: "credential", passwordHashed: {$exists: false}})) === 0
+        }
+        return false
+    },
+    mayNotRunReason: "This data migration deletes legacy passwords permanently from accounts and credentials. Set RUN_DESTRUCTIVE_UPGRADE_STEPS to 'true' in your environment, and check that all accounts have a hashed password.",
 }

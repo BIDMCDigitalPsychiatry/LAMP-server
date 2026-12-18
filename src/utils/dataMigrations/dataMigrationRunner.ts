@@ -2,14 +2,25 @@ import { Bootstrap, MongoClientDB } from "../../repository/Bootstrap";
 import app from "../../app"; // This import is unused but is required for Bootstrap to run correctly
 import { runBasicAuthMigrationDataReport } from "./basicAuthMigrationDataReport";
 import { clearLegacyPasswordsMigration, passwordHashMigration } from "./passwordHashDataMigrations";
+import { runBasicAuthServerMigration } from "./basicAuthServerMigration";
 import { Encrypt } from "../auth";
 
 const MIGRATIONS:any = {
     authMigrationDataCheck: {
         run: runBasicAuthMigrationDataReport
     },
+    basicAuthAccountUpgrade: {
+        run: runBasicAuthServerMigration,
+    },
     deleteLegacyPasswords: clearLegacyPasswordsMigration,
     hashPasswords: passwordHashMigration,
+    reset: {
+    run: async function () {
+        const accountCollection = await MongoClientDB.collection("account")
+        await accountCollection.updateMany({ "providerId": "credential" }, { $unset: { passwordHashedAt: true, legacyPassword: true, passwordHashed: true } })
+        await accountCollection.updateMany({ "providerId": "credential" }, { $set: { password: Encrypt("Welcome1!", "AES256") } })
+    }
+}
     // testMigration: {
     //     run: async () => {},
     //     mayRun: async () => {}, 

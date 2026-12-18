@@ -867,6 +867,7 @@ export const auth = betterAuth({
       },
       fields: {
         accountId: "_id",
+        password: process.env.USE_LEGACY_PASSWORD_HASHING === "true" ? "password" : "passwordHashed",
       }
     },
     user: {
