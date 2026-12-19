@@ -12,7 +12,7 @@ const app: Application = express()
 
 app.use(cookieParser())
 
-app.set("json spaces", 2)
+app.disable("x-powered-by")
 app.use(express.json({ limit: "50mb", strict: false }))
 app.use(express.text())
 
