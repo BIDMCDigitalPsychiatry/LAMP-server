@@ -2,7 +2,7 @@ import { Bootstrap, MongoClientDB } from "../../repository/Bootstrap";
 import app from "../../app"; // This import is unused but is required for Bootstrap to run correctly
 import { runBasicAuthMigrationDataReport } from "./basicAuthMigrationDataReport";
 import { clearLegacyPasswordsMigration, passwordHashMigration } from "./passwordHashDataMigrations";
-import { runBasicAuthServerMigration } from "./basicAuthServerMigration";
+import { runBasicAuthServerMigration, runDestructiveUpgradeSteps } from "./basicAuthServerMigration";
 import { Encrypt } from "../auth";
 
 const MIGRATIONS:any = {
@@ -11,6 +11,9 @@ const MIGRATIONS:any = {
     },
     basicAuthAccountUpgrade: {
         run: runBasicAuthServerMigration,
+    },
+    basicAuthDestructiveAccountUpgrades: {
+        run: runDestructiveUpgradeSteps,
     },
     deleteLegacyPasswords: clearLegacyPasswordsMigration,
     hashPasswords: passwordHashMigration,

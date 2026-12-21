@@ -85,12 +85,16 @@ export async function runBasicAuthServerMigration() {
         }
 
 
-        // Clear credentials with deleted parents
-        await clearDeletedParentCredentials()
+        
 
         console.groupEnd()
       console.log("Server upgrade migration complete.")
 
+}
+
+export async function runDestructiveUpgradeSteps() {
+  // Clear credentials with deleted parents
+  await clearDeletedParentCredentials()
 }
 
 async function addUserType(originCollection:"participant"|"researcher", userType:"participant"|"researcher") {
