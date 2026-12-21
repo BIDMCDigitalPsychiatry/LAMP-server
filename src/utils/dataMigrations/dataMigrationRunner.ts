@@ -14,13 +14,6 @@ const MIGRATIONS:any = {
     },
     deleteLegacyPasswords: clearLegacyPasswordsMigration,
     hashPasswords: passwordHashMigration,
-    reset: {
-    run: async function () {
-        const accountCollection = await MongoClientDB.collection("account")
-        await accountCollection.updateMany({ "providerId": "credential" }, { $unset: { passwordHashedAt: true, legacyPassword: true, passwordHashed: true } })
-        await accountCollection.updateMany({ "providerId": "credential" }, { $set: { password: Encrypt("Welcome1!", "AES256") } })
-    }
-}
     // testMigration: {
     //     run: async () => {},
     //     mayRun: async () => {}, 
