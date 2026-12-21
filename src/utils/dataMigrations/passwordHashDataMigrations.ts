@@ -1,6 +1,7 @@
 import { Decrypt } from "../auth"
 import { MongoClientDB } from "../../repository/Bootstrap";
 import { hashPassword } from "better-auth/crypto";
+import { settings } from "../settings";
 
 async function passwordMigration() {
     const accountCollection = await MongoClientDB.collection("account")
@@ -70,7 +71,7 @@ export const clearLegacyPasswordsMigration = {
         console.log(`Cleared legacy passwords for ${updateResult?.modifiedCount} credentials.`)
     },
     mayRun: async () => {
-        if (process.env.RUN_DESTRUCTIVE_UPGRADE_STEPS === "true") {
+        if (settings.RUN_DESTRUCTIVE_UPGRADE_STEPS) {
             const accountCollection = await MongoClientDB.collection("account")
             return (await accountCollection.countDocuments({providerId: "credential", passwordHashed: {$exists: false}})) === 0
         }

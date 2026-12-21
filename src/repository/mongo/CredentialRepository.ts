@@ -2,6 +2,8 @@ import { Decrypt } from "../../utils/auth"
 import { CredentialInterface } from "../interface/RepositoryInterface"
 import { MongoClientDB } from "../Bootstrap"
 import { auth } from "../../utils/auth"
+import { hashPassword } from "better-auth/crypto"
+import { settings } from "../../utils/settings"
 
 const { isLocked, recordFailedAttempts, clearAttempts } = require("../../utils/accountLockout")
 
@@ -59,8 +61,8 @@ export class CredentialRepository implements CredentialInterface {
     })
     if (res !== null) { throw new Error("403.access-key-already-in-use") }
 
-    //save Credential via Credential model
-    await auth.api.signUpEmail({body: {
+    // Save Credential via betterauth User model
+    const signUpResult = await auth.api.signUpEmail({body: {
       email: credential.access_key,
       password: credential.secret_key,
       origin: credential.origin,
@@ -69,7 +71,21 @@ export class CredentialRepository implements CredentialInterface {
       username: credential.username,
       userType: credential.user_type,
       accountSetupState: credential.account_setup_state,
-   }})
+    }})
+    
+    if (settings.USE_LEGACY_PASSWORD_HASHING) {
+      // Save a hashed version of the password to facilitate moving away from legacy password handling
+      const authContext = await auth.$context
+      const internalAdapter = authContext.internalAdapter
+        const accounts = (await internalAdapter.findAccountByUserId(signUpResult.user.id)).filter((account) => account.providerId === "credential")
+        const credentialAccount = accounts.length ? accounts[0] : null
+        if (credentialAccount) {
+          await MongoClientDB.collection("account").updateOne(
+            {_id: credentialAccount.accountId},
+            {$set: {passwordHashed: await hashPassword(credential.secret_key)}})
+        }
+      }
+
     return {}
   }
 
@@ -77,7 +93,9 @@ export class CredentialRepository implements CredentialInterface {
     const res: any = await MongoClientDB.collection("credential").findOne({ origin: type_id, access_key: access_key })
     if (res === null) { throw new Error("404.no-such-credentials") }
     
+    // Prefer using better auth utilities to interact with credentials (users) and accounts
     const authContext = await auth.$context
+    const internalAdapter = authContext.internalAdapter
     
     // Update the user's description and origin
     const oldCred = res._id as any
@@ -96,7 +114,7 @@ export class CredentialRepository implements CredentialInterface {
     }
 
     if (!!Object.keys(updateValues).length) {
-      const updateResult = await authContext.internalAdapter.updateUser(oldCred, updateValues)
+      const updateResult = await internalAdapter.updateUser(oldCred, updateValues)
       if (updateResult === null) {
         throw new Error("500.credential-update-failed")
       }
@@ -104,8 +122,19 @@ export class CredentialRepository implements CredentialInterface {
 
     // Update the user's password
     if (!!credential.secret_key) {
-      const hashedPassword = await authContext.password.hash(credential.secret_key)
-      await authContext.internalAdapter.updatePassword(oldCred as string, hashedPassword)
+      const encryptedPassword = await authContext.password.hash(credential.secret_key)
+      await internalAdapter.updatePassword(oldCred as string, encryptedPassword)
+
+      if (settings.USE_LEGACY_PASSWORD_HASHING) {
+        // Save a hashed version of the password to facilitate moving away from legacy password handling
+        const accounts = (await internalAdapter.findAccountByUserId(oldCred)).filter((account) => account.providerId === "credential")
+        const credentialAccount = accounts.length ? accounts[0] : null
+        if (credentialAccount) {
+          await MongoClientDB.collection("account").updateOne(
+            {_id: credentialAccount.accountId},
+            {$set: {passwordHashed: await hashPassword(credential.secret_key)}})
+        }
+      }
     }
 
     return {}

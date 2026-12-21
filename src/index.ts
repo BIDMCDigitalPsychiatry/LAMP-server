@@ -18,6 +18,7 @@ import { Bootstrap } from "./repository/Bootstrap";
 import app from "./app";
 import { runBasicAuthServerMigration } from "./utils/dataMigrations/basicAuthServerMigration";
 import { runBasicAuthMigrationDataReport } from "./utils/dataMigrations/basicAuthMigrationDataReport";
+import { settings } from "./utils/settings";
 
 // ---------------------
 // Shutdown Grace Period
@@ -46,13 +47,13 @@ async function main(): Promise<void> {
   console.groupEnd()
   console.log("Initialization complete.")
 
-  if (process.env.RUN_DATA_CONFLICT_REPORT === "true") {
+  if (settings.RUN_DATA_CONFLICT_REPORT) {
     console.group("> Running data conflict report")
     await runBasicAuthMigrationDataReport()
     console.groupEnd()
   }
   
-  if(process.env.DO_UPGRADE_FROM_BASIC_AUTH === "true") {
+  if(settings.DO_UPGRADE_FROM_BASIC_AUTH) {
     console.group("> Running data migration")
     await runBasicAuthServerMigration()
     console.groupEnd()

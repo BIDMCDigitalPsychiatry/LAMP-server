@@ -12,12 +12,13 @@ import { getConfiguredOAuthOptions } from "./oauthConfiguration";
 import z4 from "zod/v4";
 import { mongoClientInstance } from "./mongoClient";
 import { AccountSetupState, checkSetupType, COMPLETED_STATES, isAccountSetupStateAllowed, formatPrimaryKey, sendCodeToEmail, sendCodeToPhone, SetupStates, verifyCode } from "./accountSecurityUtilities";
+import { settings } from "./settings";
 
 const db = mongoClientInstance.db(process.env.DB_NAME)
 
 // Configure email and password login options
 const emailAndPasswordOptions:any = {
-    enabled: true
+    enabled: true,
 }
 
 // We must use the old password verification system for servers which 
@@ -32,7 +33,7 @@ const legacyPasswordVerification = {
         return Decrypt(hash, "AES256") === password;
     }
 }
-if (process.env.USE_LEGACY_PASSWORD_HASHING === "true") {
+if (settings.USE_LEGACY_PASSWORD_HASHING) {
   emailAndPasswordOptions.password = legacyPasswordVerification
 }
 
@@ -867,8 +868,8 @@ export const auth = betterAuth({
       },
       fields: {
         accountId: "_id",
-        password: process.env.USE_LEGACY_PASSWORD_HASHING === "true" ? "password" : "passwordHashed",
-      }
+        password: settings.USE_LEGACY_PASSWORD_HASHING ? "password" : "passwordHashed",
+      },
     },
     user: {
         modelName: "credential",
