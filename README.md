@@ -47,6 +47,11 @@
 | `STAFF_SESSION_UPDATE_AGE` || Time in seconds after which to refresh a staff user's session
 | `SYSTEM_STATUS_API_KEY`   |   | If set, some of the system info endpoints (such as `/system/metrics` or `/system/version`) will require a `key` query parameter equal to this env var in order to access. |
 | `ALLOW_LEGACY_MOBILE_TOKENS` | | If true, allow basic auth to be used in place of mobile tokens. This is only to support legacy mobile app users and should be disabled as sooon as possible
+| `SENTRY_DSN`              |   | If set, server errors are reported to this Sentry project. Request headers, cookies, bodies, URLs and log output are not sent. |
+| `SENTRY_ENV`              |   | The environment name shown in Sentry, such as `dev`, `stg` or `prod`. |
+
+To check that Sentry is receiving errors, set `SYSTEM_STATUS_API_KEY` and request `/system/sentry/throw-demo-error?key=<key>`. The response is a 500 whose body is the Sentry event ID.
+
 ### Authentication with Better-Auth
 
 MindLAMP uses the better-auth library to handle authentication for all users. It provides a lot of functionality surrounding login using o-auth, and server side sessions, but requires several customizations to work with the existing structure of mindLAMP's data. Below is a breif overview of some of the less intuitive customizations.
