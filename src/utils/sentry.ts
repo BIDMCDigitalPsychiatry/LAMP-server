@@ -37,6 +37,27 @@ if (!!SENTRY_DSN) {
   console.log("Sentry initialized")
 }
 
+// Most routes catch their own errors and respond with a 5xx, so those errors never reach the Express error handler.
+// Report the response itself, by route pattern. The error text is left out because it can contain participant data.
+// Must be applied before the routes.
+export function reportServerErrorResponses(app: Application) {
+  if (!SENTRY_DSN) return
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.on("finish", () => {
+      // res.sentry is set when the Express error handler has already reported this error.
+      if (res.statusCode < 500 || (res as any).sentry) return
+      const route = `${req.method} ${req.route ? req.baseUrl + req.route.path : "(unknown route)"}`
+      Sentry.captureMessage(`${route} responded with ${res.statusCode}`, {
+        level: "error",
+        tags: { route, status_code: res.statusCode },
+        fingerprint: ["server-error-response", route, String(res.statusCode)],
+      })
+    })
+    next()
+  })
+}
+
 // Must be applied after the routes.
 export function applySentryForExpress(app: Application) {
   if (!SENTRY_DSN) return

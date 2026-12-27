@@ -37,14 +37,18 @@ beforeAll(async () => {
   vi.spyOn(console, "log").mockImplementation(() => {})
   vi.spyOn(console, "error").mockImplementation(() => {})
 
-  const { applySentryForExpress } = await import("../../src/utils/sentry")
+  const { applySentryForExpress, reportServerErrorResponses } = await import("../../src/utils/sentry")
   Sentry = await import("@sentry/node")
 
   const app = express()
+  reportServerErrorResponses(app)
   app.use(express.json())
   app.post("/throws/:id", (req, res) => {
     console.log(`log output ${SECRET}`)
     throw new Error("thrown by a route")
+  })
+  app.post("/handled/:id", (req, res) => {
+    res.status(500).json({ error: `failed for ${SECRET}` })
   })
   app.post("/forbidden", (req, res) => {
     res.status(403).json({ error: "403.security-context-out-of-scope" })
@@ -96,6 +100,14 @@ describe("Sentry reporting", () => {
   it("sends no request data or log output with a thrown error", async () => {
     await post(`/throws/${SECRET}`)
     expect(events).toHaveLength(1)
+    expect(JSON.stringify(events[0])).not.toContain(SECRET)
+  })
+
+  it("reports a 500 that the route handled itself, by route pattern and without its text", async () => {
+    const res = await post(`/handled/${SECRET}`)
+    expect(res.text).toBe(JSON.stringify({ error: `failed for ${SECRET}` }))
+    expect(events).toHaveLength(1)
+    expect(events[0].message).toBe("POST /handled/:id responded with 500")
     expect(JSON.stringify(events[0])).not.toContain(SECRET)
   })
 
