@@ -5,53 +5,43 @@ import { settings } from "../settings";
 
 async function passwordMigration() {
     const accountCollection = await MongoClientDB.collection("account")
-    console.log(`Found ${await accountCollection.countDocuments({providerId: "credential", passwordHashed: {$exists: false}})} accounts without a hashed password.`)
-    
-    // Create a list of update statements
-    let updateCommands:any = []
-    const skippedIds:string[] = []
-    await (await accountCollection.find({providerId: "credential", passwordHashed: {$exists: false}})).forEach(
-        (account:any) => {
-            const password = Decrypt(account.password, "AES256")
-            if (!password) {
-                skippedIds.push(String(account._id))
-                return
-            }
-            updateCommands.push(
-                (async () => ({
-                    updateOne: {
-                        filter: {_id: account._id},
-                        update: {
-                            $set: {passwordHashed: await hashPassword(password)}
-                        }
-                    }
-                }))()
-            )
+    const accounts = await accountCollection.find({providerId: "credential", passwordHashed: {$exists: false}}).toArray()
+    console.log(`Found ${accounts.length} accounts without a hashed password.`)
+
+    const toHash: {_id: any, password: string}[] = []
+    const skippedIds: string[] = []
+    for (let account of accounts) {
+        const password = Decrypt(account.password, "AES256")
+        if (password) {
+            toHash.push({_id: account._id, password})
+        } else {
+            skippedIds.push(String(account._id))
         }
-    )
+    }
     if (skippedIds.length) {
         console.log(`Skipped ${skippedIds.length} accounts whose password could not be decrypted: ${skippedIds.join(", ")}`)
     }
     // A wrong ROOT_KEY makes almost every password fail.
-    if (skippedIds.length > updateCommands.length) {
+    const alreadyHashed = await accountCollection.countDocuments({providerId: "credential", passwordHashed: {$exists: true}})
+    if (skippedIds.length > toHash.length + alreadyHashed) {
         throw new Error("Most passwords could not be decrypted. No hashes were saved. Check ROOT_KEY.")
     }
-    updateCommands = await Promise.all(updateCommands)
-    
-    if (!updateCommands.length) {
-        console.log(`No accounts without hashed passwords.`)
-        return
-    }
 
-    console.log(`Preparing to hash passwords for ${updateCommands.length} accounts.`)
-    
-    // Run update commands in batches
-    const updateBatchSize = 25
+    // Each hash uses about 34 MB of memory, so hash and save a few accounts at a time.
+    // If this stops early, run it again to continue.
+    const batchSize = 10
     let updatedCount = 0
-    while (updateCommands.length) {
-        const r = await accountCollection.bulkWrite(updateCommands.slice(0, updateBatchSize))
-        updateCommands = updateCommands.slice(updateBatchSize)
-        updatedCount += r.modifiedCount
+    for (let start = 0; start < toHash.length; start += batchSize) {
+        const updates = await Promise.all(toHash.slice(start, start + batchSize).map(async ({_id, password}) => ({
+            updateOne: {
+                // Do not replace a hash that was saved by a password change during this run
+                filter: {_id, passwordHashed: {$exists: false}},
+                update: {$set: {passwordHashed: await hashPassword(password)}}
+            }
+        })))
+        const result = await accountCollection.bulkWrite(updates)
+        updatedCount += result.modifiedCount
+        if ((start / batchSize) % 50 === 0) console.log(`Hashed ${updatedCount} of ${toHash.length} passwords`)
     }
     console.log(`Successfully hashed ${updatedCount} passwords.`)
 }
