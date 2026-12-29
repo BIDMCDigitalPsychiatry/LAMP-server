@@ -134,8 +134,8 @@ async function addUserType(originCollection:"participant"|"researcher", userType
 }
 
 async function addUsernames() {
-  // Get all non email credentials
-  const credentials = await MongoClientDB.collection('credential').find({}).project({_id: 1, access_key: 1, username: 1})
+  // Get all non email credentials that do not have a username yet
+  const credentials = await MongoClientDB.collection('credential').find({username: {$in: [null, ""]}}).project({_id: 1, access_key: 1, username: 1})
   const toUpdate = []
   for await (let cred of credentials) {
     if (!z4.email().safeParse(cred.access_key).success) {
