@@ -56,7 +56,8 @@ export async function runBasicAuthMigrationDataReport() {
 
     const duplicateKeys = Object.entries(annotated).filter(([key, data]) => data.duplicates).map(([key, data]) => key)
     for (let key of duplicateKeys) {
-        let search = new RegExp(`^${key}$`, "i")
+        const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        let search = new RegExp(`^${escapedKey}$`, "i")
         const duplicateCredentials = await Credential.find({access_key: search}).project({_id: true, access_key: true, _deleted: true, origin: true}).toArray()
         const inactive = duplicateCredentials.filter((doc:any) => doc._deleted)
         if (duplicateCredentials.length - inactive.length > 1) {
