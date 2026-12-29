@@ -722,19 +722,21 @@ const MobileAuthTokenPlugin = () => {
         async (ctx) => {
           // Check username and password
           const internalAdapter = ctx.context.internalAdapter
+          // Phones send the login as the user typed it, but the migration makes logins lowercase
+          const logins = [ctx.body.username, ctx.body.username.toLowerCase()]
           const user: User | null = await ctx.context.adapter.findOne({
             model: "user", 
             where: [
               {
                 field: "username",
-                value: ctx.body.username || "",
-                operator: "eq",
+                value: logins,
+                operator: "in",
                 connector: "OR"
               },
               {
                 field: "email",
-                value: ctx.body.username || "",
-                operator: "eq",
+                value: logins,
+                operator: "in",
                 connector: "OR"
               }
             ]})
