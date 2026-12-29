@@ -1,6 +1,7 @@
 import { MongoClientDB } from "../../repository/Bootstrap";
 import fs from "node:fs";
 import { body } from "express-validator";
+import z4 from "zod/v4";
 
 
 // Data integrity check pre-migration
@@ -24,10 +25,23 @@ import { body } from "express-validator";
  *      fake email may already be access key for a Credential. 
  *      These cases require system admin intervention in order to avoid creating a duplicate conflict.
  * 
+ * Refused Usernames: Session auth servers refuse some usernames that basic auth servers allow, such as
+ *      names with spaces or dots. Active users with these names cannot sign in after the migration.
+ * 
  * This script writes a report of all conflicts to `./migrationDataReportLatest.json`
  */
 
 const EMAIL_DOMAIN = "digitalpsych.org"
+
+// Keep these rules the same as the username plugin settings in auth.ts. The length limits are the plugin defaults.
+async function usernameProblem(username: string): Promise<string | undefined> {
+    if (username.length < 3) return "shorter than 3 characters"
+    if (username.length > 30) return "longer than 30 characters"
+    if (/^[\w\-]+$/.test(username)) return undefined
+    const isEmail = (await body("username").isEmail().run({body: {username}})).isEmpty()
+    if (isEmail) return undefined
+    return /\s/.test(username) ? "contains a space" : "contains a character that is not allowed"
+}
 
 export async function runBasicAuthMigrationDataReport() {
     const duplicateReportData: any = {}
@@ -36,6 +50,7 @@ export async function runBasicAuthMigrationDataReport() {
     // Check for credentials with duplicate access keys
     const Credential = MongoClientDB.collection("credential")
     const countedAccessKeys = await Credential.aggregate([
+        {$project: {access_key: {$toLower: ["$access_key"]}}},
         {$group: {_id: "$access_key", count: {$sum: 1}}}
     ]).toArray()
 
@@ -55,7 +70,9 @@ export async function runBasicAuthMigrationDataReport() {
 
     const duplicateKeys = Object.entries(annotated).filter(([key, data]) => data.duplicates).map(([key, data]) => key)
     for (let key of duplicateKeys) {
-        const duplicateCredentials = await Credential.find({access_key: key}).project({_id: true, access_key: true, _deleted: true, origin: true}).toArray()
+        const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        let search = new RegExp(`^${escapedKey}$`, "i")
+        const duplicateCredentials = await Credential.find({access_key: search}).project({_id: true, access_key: true, _deleted: true, origin: true}).toArray()
         const inactive = duplicateCredentials.filter((doc:any) => doc._deleted)
         if (duplicateCredentials.length - inactive.length > 1) {
             duplicateReportData[key] = {
@@ -88,7 +105,22 @@ export async function runBasicAuthMigrationDataReport() {
     }
 
 
-    const reportData = {usernameConflicts: usernameConflictReportData, duplicateConflicts: duplicateReportData}
+    // Check for active users whose username the new server will refuse
+    const refusedUsernames: any[] = []
+    const activeCredentials = await Credential.find({_deleted: {$ne: true}}).project({_id: true, access_key: true, origin: true}).toArray()
+    for (let credential of activeCredentials) {
+        // The migration keeps valid emails and turns every other access_key into a username
+        if (z4.email().safeParse(credential.access_key).success) continue
+        const problem = await usernameProblem(String(credential.access_key ?? ""))
+        if (problem) refusedUsernames.push({...credential, problem})
+    }
+    console.log(`Found ${refusedUsernames.length} active users whose username the new server will refuse`)
+
+    const reportData = {
+        usernameConflicts: usernameConflictReportData,
+        duplicateConflicts: duplicateReportData,
+        refusedUsernames: refusedUsernames,
+    }
 
     fs.writeFileSync('./migrationDataReportLatest.json', JSON.stringify(reportData, null, 2));
 
