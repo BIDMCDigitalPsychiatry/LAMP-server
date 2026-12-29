@@ -135,9 +135,10 @@ async function addUserType(originCollection:"participant"|"researcher", userType
 
 async function addUsernames() {
   // Get all non email credentials that do not have a username yet
-  const credentials = await MongoClientDB.collection('credential').find({username: {$in: [null, ""]}}).project({_id: 1, access_key: 1, username: 1})
+  const credentials = await MongoClientDB.collection('credential').find({}).project({_id: 1, access_key: 1, username: 1})
   const toUpdate = []
   for await (let cred of credentials) {
+    if (cred.username || !cred.access_key) continue
     if (!z4.email().safeParse(cred.access_key).success) {
       toUpdate.push(cred)
     }
@@ -224,21 +225,20 @@ async function clearDeletedParentCredentials() {
 }
 
 async function makeIdentifiersLowercase() {
-  if (process.env.RUN_DESTRUCTIVE_UPGRADE_STEPS === "true") {
-    const emailResult = await MongoClientDB.collection("credential").updateMany(
-      {}, 
-      [{$set: {access_key: {$toLower: "$access_key"}}}]
-    )
-    console.log(`Made ${emailResult.modifiedCount} emails lowercase.`)
-    
-    const usernameResult =await MongoClientDB.collection("credential").updateMany(
-      {username: {$exists: 1}}, 
-      [{$set: {username: {$toLower: "$username"}}}]
-    )
-    console.log(`Made ${usernameResult.modifiedCount} usernames lowercase.`)
-
-
-  } else {
-    console.log("Did not convert emails and usernames to lowercase.  Set RUN_DESTRUCTIVE_UPGRADE_STEPS=true in your environment to normalize email and username values.")
+  // The new server makes a login lowercase before it looks it up, so saved logins must be lowercase too
+  const Credential = MongoClientDB.collection("credential")
+  const credentials = await Credential.find({}).project({_id: 1, access_key: 1, username: 1}).toArray()
+  const updates: any[] = []
+  for (let cred of credentials) {
+    const changes: any = {}
+    for (let field of ["access_key", "username"]) {
+      const value = cred[field]
+      if (typeof value === "string" && value !== value.toLowerCase()) changes[field] = value.toLowerCase()
+    }
+    if (Object.keys(changes).length) {
+      updates.push({updateOne: {filter: {_id: cred._id}, update: {$set: changes}}})
+    }
   }
+  if (updates.length) await Credential.bulkWrite(updates)
+  console.log(`Made logins lowercase for ${updates.length} users`)
 }
