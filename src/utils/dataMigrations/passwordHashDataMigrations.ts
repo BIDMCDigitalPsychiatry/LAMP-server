@@ -9,20 +9,33 @@ async function passwordMigration() {
     
     // Create a list of update statements
     let updateCommands:any = []
+    const skippedIds:string[] = []
     await (await accountCollection.find({providerId: "credential", passwordHashed: {$exists: false}})).forEach(
         (account:any) => {
+            const password = Decrypt(account.password, "AES256")
+            if (!password) {
+                skippedIds.push(String(account._id))
+                return
+            }
             updateCommands.push(
                 (async () => ({
                     updateOne: {
                         filter: {_id: account._id},
                         update: {
-                            $set: {passwordHashed: await hashPassword(Decrypt(account.password, "AES256") || "")}
+                            $set: {passwordHashed: await hashPassword(password)}
                         }
                     }
                 }))()
             )
         }
     )
+    if (skippedIds.length) {
+        console.log(`Skipped ${skippedIds.length} accounts whose password could not be decrypted: ${skippedIds.join(", ")}`)
+    }
+    // A wrong ROOT_KEY makes almost every password fail.
+    if (skippedIds.length > updateCommands.length) {
+        throw new Error("Most passwords could not be decrypted. No hashes were saved. Check ROOT_KEY.")
+    }
     updateCommands = await Promise.all(updateCommands)
     
     if (!updateCommands.length) {
