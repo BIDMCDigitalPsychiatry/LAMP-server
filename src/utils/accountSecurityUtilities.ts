@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import { MongoClientDB } from "../repository/Bootstrap";
 import { Session } from "./auth";
+import { settings } from "./settings";
 
 // ACCOUNT SETUP STATE HELPERS
 
@@ -38,7 +39,7 @@ export function isAccountSetupStateComplete(currentState: AccountSetupState | un
 
 /** Returns the AccountSetupState of the user assuming the defined userType */
 export async function checkSetupType(user: Session["user"], userType: string): Promise<AccountSetupState> {
-  if (userType === "participant" || user.additionalSetupExempt || process.env.DISABLE_REQUIRE_OAUTH_OR_2FA === "true") {
+  if (userType === "participant" || user.additionalSetupExempt || settings.DISABLE_REQUIRE_OAUTH_OR_2FA) {
     return SetupStates.NOT_REQUIRED;
   }
   const countOAuthAccounts = await MongoClientDB.collection("account").countDocuments({

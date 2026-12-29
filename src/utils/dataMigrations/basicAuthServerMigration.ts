@@ -1,6 +1,8 @@
 import z4 from "zod/v4";
 import { MongoClientDB } from "../../repository/Bootstrap";
 import { SetupStates } from "../accountSecurityUtilities";
+import {auth, Decrypt} from "../auth";
+import { settings } from "../settings";
 
 const EMAIL_DOMAIN = "digitalpsych.org"
 
@@ -83,12 +85,16 @@ export async function runBasicAuthServerMigration() {
         }
 
 
-        // Clear credentials with deleted parents
-        await clearDeletedParentCredentials()
+        
 
         console.groupEnd()
       console.log("Server upgrade migration complete.")
 
+}
+
+export async function runDestructiveUpgradeSteps() {
+  // Clear credentials with deleted parents
+  await clearDeletedParentCredentials()
 }
 
 async function addUserType(originCollection:"participant"|"researcher", userType:"participant"|"researcher") {
@@ -203,7 +209,7 @@ async function clearDeletedParentCredentials() {
   console.log("Deleting the following credentials with deleted origins: ", deletedToDelete)
 
   // Delete the credentials
-  if (process.env.RUN_DESTRUCTIVE_UPGRADE_STEPS === "true") {
+  if (settings.RUN_DESTRUCTIVE_UPGRADE_STEPS) {
     const deleteIds = missingToDelete.concat(deletedToDelete).map((c: any) => c._id)
     const deleteResult = await credentialCollection.deleteMany({_id: {$in: deleteIds}})
     console.log(`Deleted ${deleteResult?.deletedCount || 0} total credentials`)
@@ -211,4 +217,3 @@ async function clearDeletedParentCredentials() {
     console.log(`Did not delete credentials. Set RUN_DESTRUCTIVE_UPGRADE_STEPS=true in your environment to delete credentials.`)
   }
 }
-
