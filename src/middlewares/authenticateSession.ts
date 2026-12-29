@@ -105,7 +105,8 @@ export async function authenticateMobileSession(req: Request, res: Response) {
       returnHeaders: true,
     })) as any
 
-    // Save the session token for use by future betterauth calls
+    // Attach the session token so this request's BetterAuth calls
+    // downstream can identify the user
     const newHeaders = new Headers(headers)
     newHeaders.set("cookie", convertSetCookieToCookie(headers))
 
