@@ -5,42 +5,57 @@ import { settings } from "../settings";
 
 async function passwordMigration() {
     const accountCollection = await MongoClientDB.collection("account")
-    console.log(`Found ${await accountCollection.countDocuments({providerId: "credential", passwordHashed: {$exists: false}})} accounts without a hashed password.`)
+    let remainingAccounts = await accountCollection.countDocuments({providerId: "credential", passwordHashed: {$exists: false}})
+    const startingTotal = remainingAccounts
     
-    // Create a list of update statements
-    let updateCommands:any = []
-    await (await accountCollection.find({providerId: "credential", passwordHashed: {$exists: false}})).forEach(
-        (account:any) => {
-            updateCommands.push(
-                (async () => ({
-                    updateOne: {
-                        filter: {_id: account._id},
-                        update: {
-                            $set: {passwordHashed: await hashPassword(Decrypt(account.password, "AES256") || "")}
-                        }
-                    }
-                }))()
-            )
-        }
-    )
-    updateCommands = await Promise.all(updateCommands)
-    
-    if (!updateCommands.length) {
+    if (!remainingAccounts) {
         console.log(`No accounts without hashed passwords.`)
         return
     }
-
-    console.log(`Preparing to hash passwords for ${updateCommands.length} accounts.`)
     
-    // Run update commands in batches
-    const updateBatchSize = 25
-    let updatedCount = 0
-    while (updateCommands.length) {
-        const r = await accountCollection.bulkWrite(updateCommands.slice(0, updateBatchSize))
-        updateCommands = updateCommands.slice(updateBatchSize)
-        updatedCount += r.modifiedCount
+    console.log(`Found ${remainingAccounts} accounts without a hashed password.`)
+    let decryptFailed:string[] = []
+
+    while (remainingAccounts) {
+        // Build a list of update commands
+        let updateCommands:any = []
+        await (await accountCollection.find({providerId: "credential", passwordHashed: {$exists: false}})).limit(100).forEach(
+            (account:any) => {
+                let decrypted = Decrypt(account.password, "AES256")
+                if (decrypted) {
+                    updateCommands.push(
+                        (async () => ({
+                            updateOne: {
+                                filter: {_id: account._id},
+                                update: {
+                                    $set: {passwordHashed: await hashPassword(decrypted)}
+                                }
+                            }
+                        }))()
+                    )
+                } else {
+                    decryptFailed.push(account._id?.toString())
+                }
+            }
+        )
+        updateCommands = await Promise.all(updateCommands)
+ 
+        // Run update commands in batches
+        const updateBatchSize = 25
+        let updatedCount = 0
+        while (updateCommands.length) {
+            const r = await accountCollection.bulkWrite(updateCommands.slice(0, updateBatchSize))
+            updateCommands = updateCommands.slice(updateBatchSize)
+            updatedCount += r.modifiedCount
+        }
+
+        remainingAccounts = await accountCollection.countDocuments({providerId: "credential", passwordHashed: {$exists: false}})
+        console.log(`\t${remainingAccounts} passwords left to hash`)
     }
-    console.log(`Successfully hashed ${updatedCount} passwords.`)
+
+
+    console.log(`${decryptFailed.length}/${startingTotal} passwords could not be hashed. The following accounts have unhashable passwords: `)
+    console.log(decryptFailed.join(", "))
 }
 
 
