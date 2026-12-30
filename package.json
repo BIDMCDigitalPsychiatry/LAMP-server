@@ -58,7 +58,7 @@
     "lint": "eslint src/**/*.ts",
     "prepare": "husky install",
     "migrateBasicAuthServer": "docker compose up -d && dotenv ts-node ./src/migrateBasicAuthServer.ts",
-    "runBasicAuthServerReport": "docker compose up -d && dotenv ts-node ./src/utils/dataMigrations/basicAuthReportStandaloneScript.ts"
+    "migrate": "docker compose up -d && dotenv ts-node ./src/utils/dataMigrations/dataMigrationRunner.ts"
   },
   "eslintConfig": {
     "extends": [

@@ -1,0 +1,9 @@
+
+export const settings = {
+    USE_LEGACY_PASSWORD_HASHING: process.env.USE_LEGACY_PASSWORD_HASHING === "true",
+    DO_UPGRADE_FROM_BASIC_AUTH: process.env.DO_UPGRADE_FROM_BASIC_AUTH === "true",
+    RUN_DATA_CONFLICT_REPORT: process.env.RUN_DATA_CONFLICT_REPORT === "true",
+    RUN_DESTRUCTIVE_UPGRADE_STEPS: process.env.RUN_DESTRUCTIVE_UPGRADE_STEPS === "true",
+    DISABLE_REQUIRE_OAUTH_OR_2FA: process.env.DISABLE_REQUIRE_OAUTH_OR_2FA === "true",
+    DISABLE_PHONE_2FA: process.env.DISABLE_PHONE_2FA === "true",
+}
