@@ -99,7 +99,7 @@ export async function authenticateMobileSession(req: Request, res: Response) {
 
     let result: any
 
-    if (authorizationHeader.startsWith("Bearer")) {
+    if (authorizationHeader.startsWith("Bearer ")) {
         //  Validate the mobile token
         const mobileToken = authorizationHeader.replace("Bearer ", "")
         try {
