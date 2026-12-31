@@ -18,6 +18,14 @@ function systemInfoAuthGuard(req: Request, resp: Response, next: NextFunction) {
   }
 }
 
+// Unlike the other system routes, this one stays off until a key is configured, so that nobody can flood Sentry with it.
+function demoErrorAuthGuard(req: Request, resp: Response, next: NextFunction) {
+  if (!process.env.SYSTEM_STATUS_API_KEY) {
+    return resp.status(404).json({ message: "404.api-endpoint-unimplemented" })
+  }
+  return systemInfoAuthGuard(req, resp, next)
+}
+
 async function fetchNotificationServiceVersionDetails() {
   if (! NOTIFICATION_SERVICE_URL) return {}
 
@@ -90,7 +98,7 @@ SystemInfoAPI.get("/readyz", (req: Request, resp: Response) => {
 SystemInfoAPI.get(
   "/sentry/throw-demo-error",
   [
-    systemInfoAuthGuard,
+    demoErrorAuthGuard,
     (req: Request, resp: Response) => {
       throw new Error("Demo Sentry Error!");
     }

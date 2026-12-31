@@ -2,13 +2,15 @@ import express, { Application, response } from "express"
 import cors from "cors"
 import morgan from "morgan"
 import API from "./service"
-import { applySentryForExpress } from "./utils/sentry"
+import { applySentryForExpress, reportServerErrorResponses } from "./utils/sentry"
 import { authenticateSession } from "./middlewares/authenticateSession"
 import { getConfiguredOAuthOptions } from "./utils/oauthConfiguration"
 
 var cookieParser = require("cookie-parser")
 
 const app: Application = express()
+
+reportServerErrorResponses(app)
 
 app.use(cookieParser())
 

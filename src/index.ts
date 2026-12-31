@@ -14,6 +14,7 @@ import "./utils/sentry";
 
 
 import http from "http";
+import * as Sentry from "@sentry/node";
 import { Bootstrap } from "./repository/Bootstrap";
 import app from "./app";
 import { runBasicAuthServerMigration } from "./utils/dataMigrations/basicAuthServerMigration";
@@ -87,4 +88,7 @@ async function main(): Promise<void> {
 
 main()
   .then(() => console.log("Startup complete"))
-  .catch(console.error)
+  .catch((error) => {
+    console.error(error)
+    Sentry.captureException(error)
+  })
