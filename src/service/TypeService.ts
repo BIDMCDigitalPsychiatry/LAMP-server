@@ -43,7 +43,10 @@ export class TypeService {
   public static async get(actingUserContext: ActingUserContext, type_id: string | null, attachment_key: string, index?: string) {
     const TypeRepository = new Repository().getTypeRepository()
 
-    const response: any = await _authorize(actingUserContext, ["self", "sibling", "parent"], type_id, ApiKeyAccessLevels.STANDARD)
+    const response: any = await _authorize(actingUserContext, ["self", "sibling", "parent"], type_id, ApiKeyAccessLevels.STANDARD, {
+      participantActivityRead: "tag",
+      tagKey: attachment_key,
+    })
     let obj
 
     if (type_id !== undefined && type_id !== null && type_id !== "me") {

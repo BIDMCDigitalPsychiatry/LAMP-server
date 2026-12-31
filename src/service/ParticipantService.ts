@@ -15,6 +15,10 @@ export class ParticipantService {
     const TypeRepository = new Repository().getTypeRepository()
     const response: any = await _authorize(actingUserContext, ["self", "sibling", "parent"], study_id, ApiKeyAccessLevels.STANDARD)
     if (sibling) {
+      // With sibling, the ID must be an activity or sensor, so participants can't use their own ID to list study-mates.
+      if (!["Activity", "Sensor"].includes(await TypeRepository._self_type(study_id))) {
+        throw new Error("403.invalid-sibling-ownership")
+      }
       const parent_id = await TypeRepository._owner(study_id)
       if (parent_id === null) throw new Error("403.invalid-sibling-ownership")
       else study_id = parent_id

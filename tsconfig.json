@@ -4,6 +4,7 @@
     "module": "commonjs",
     "allowJs": true,
     "checkJs": true,
+    "rootDir": ".",
     "rootDirs": ["./src", "./test"],
     "outDir": "./build",
     "esModuleInterop": true,
@@ -12,5 +13,6 @@
     "inlineSourceMap": true,
     "allowSyntheticDefaultImports": true,
     "skipLibCheck": true
-  }
+  },
+  "exclude": ["node_modules", "build", "test", "vitest.config.mts"]
 }

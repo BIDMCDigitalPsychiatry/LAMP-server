@@ -5,8 +5,8 @@ import { PubSubAPIListenerQueue } from "../utils/queue/Queue"
 import { Repository, ApiResponseHeaders } from "../repository/Bootstrap"
 import { ActingUserContext, authenticateSession, AuthFlag, configureAuth } from "../middlewares/authenticateSession"
 import { Session } from "../utils/auth"
-const { sensorValidationRules } = require("../validator/validationRules")
-const { validateRequest } = require("../middlewares/validateRequest")
+import { sensorValidationRules } from "../validator/validationRules"
+import { validateRequest } from "../middlewares/validateRequest"
 
 export class SensorService {
   public static _name = "Sensor"

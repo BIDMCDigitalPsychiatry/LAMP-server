@@ -1,6 +1,6 @@
 const lockoutMap = new Map() // key: user email or IP
 
-const max_attempts = 5 //5 attempts since parent is called twice
+const max_attempts = 10 // failed sign-ins before a login is locked
 const lock_time = 15 * 60 * 1000 // 15 mins
 
 function isLocked(access_key: any) {

@@ -3,8 +3,8 @@ import { _authorize, ApiKeyAccessLevels } from "./Security"
 const jsonata = require("../utils/jsonata") // FIXME: REPLACE THIS LATER WHEN THE PACKAGE IS FIXED
 import { PubSubAPIListenerQueue } from "../utils/queue/Queue"
 import { Repository, ApiResponseHeaders, MongoClientDB } from "../repository/Bootstrap"
-const { inputValidationRules } = require("../validator/validationRules")
-const { validateRequest } = require("../middlewares/validateRequest")
+import { inputValidationRules } from "../validator/validationRules"
+import { validateRequest } from "../middlewares/validateRequest"
 import { ActingUserContext, authenticateSession } from "../middlewares/authenticateSession"
 
 export class ResearcherService {
